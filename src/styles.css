@@ -169,3 +169,4 @@ body { font-family: var(--font-sans); }
   70% { box-shadow: 0 0 0 16px color-mix(in oklab, var(--primary) 0%, transparent); }
   100% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 0%, transparent); }
 }
+.place-pin-sm { width: 12px; height: 12px; border-width: 2px; }

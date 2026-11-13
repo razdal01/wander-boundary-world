@@ -9,7 +9,7 @@ export const COUNTRIES = ISO.map((code) => ({ code, name: countryName(code) })).
 export const LIMIT = 60;
 const cache = new Map<string, Spot[]>();
 
-function cat(t: Record<string, string>) {
+function cat(t: any) {
   if (t.historic || t.tourism === "museum" || t.amenity === "place_of_worship") return t.tourism === "museum" ? "Müze" : "Tarih";
   if (t.natural === "beach") return "Sahil";
   if (t.natural || t.tourism === "viewpoint" || t.leisure === "park" || t.boundary) return "Doğa";
