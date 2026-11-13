@@ -3,9 +3,13 @@ import * as maplibregl from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { PLACES, type Place } from "@/lib/places";
+import { COUNTRIES, fetchCountrySpots, fetchRoute, haversine, bearing, fmtDur, fmtDist, type Mode, type Route } from "@/lib/geo";
+
+type AnyPlace = Place & { id?: string; wiki?: string };
+const SPEED: Record<Mode, string> = { car: "🚗 Araba", bike: "🚲 Bisiklet", foot: "🚶 Yürüyüş" };
 
 maplibregl.setWorkerUrl(workerUrl);
-const CATS = ["Tümü", "Tarih", "Doğa", "Sahil", "Şehir"];
+const CATS = ["Tümü", "Tarih", "Müze", "Doğa", "Sahil", "Şehir", "Gezi"];
 const HOME = { center: [32, 39] as [number, number], zoom: 1.6 };
 
 export default function WorldMap() {
@@ -14,7 +18,17 @@ export default function WorldMap() {
   const userDot = useRef<maplibregl.Marker | null>(null);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("Tümü");
-  const [active, setActive] = useState<Place | null>(null);
+  const [active, setActive] = useState<AnyPlace | null>(null);
+  const [country, setCountry] = useState("");
+  const [spots, setSpots] = useState<AnyPlace[]>([]);
+  const [loadingC, setLoadingC] = useState(false);
+  const [cErr, setCErr] = useState<string | null>(null);
+  const spotMarkers = useRef<maplibregl.Marker[]>([]);
+  const [me, setMe] = useState<[number, number] | null>(null);
+  const [mode, setMode] = useState<Mode>("car");
+  const [route, setRoute] = useState<Route | null>(null);
+  const [routing, setRouting] = useState(false);
+  const [showSteps, setShowSteps] = useState(false);
   const [open, setOpen] = useState(true);
   const [locating, setLocating] = useState(false);
   const [geoErr, setGeoErr] = useState<string | null>(null);
@@ -47,8 +61,67 @@ export default function WorldMap() {
     return () => { window.removeEventListener("resize", onResize); m.remove(); };
   }, []);
 
-  function go(p: Place, zoom = 15.5) {
-    setActive(p);
+  async function pickCountry(code: string) {
+    setCountry(code); setCErr(null); setSpots([]);
+    spotMarkers.current.forEach((mk) => mk.remove()); spotMarkers.current = [];
+    if (!code) return;
+    setLoadingC(true);
+    try {
+      const list = await fetchCountrySpots(code);
+      setSpots(list);
+      if (!list.length) setCErr("Bu ülke için kayıtlı gezi noktası bulunamadı.");
+      const m = map.current; if (!m) return;
+      const b = new maplibregl.LngLatBounds();
+      list.forEach((p) => {
+        const el = document.createElement("button");
+        el.className = "place-pin place-pin-sm"; el.title = p.name;
+        el.onclick = (e) => { e.stopPropagation(); go(p); };
+        spotMarkers.current.push(new maplibregl.Marker({ element: el }).setLngLat([p.lng, p.lat]).addTo(m));
+        b.extend([p.lng, p.lat]);
+      });
+      if (list.length) m.fitBounds(b, { padding: 80, maxZoom: 9, pitch: 30 });
+    } catch (e: any) { setCErr(e.message || "Yerler alınamadı, tekrar dene."); }
+    finally { setLoadingC(false); }
+  }
+
+  function drawRoute(r: Route | null) {
+    const m = map.current; if (!m) return;
+    const data: any = { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: r?.coords ?? [] } };
+    const src = m.getSource("route") as maplibregl.GeoJSONSource | undefined;
+    if (src) src.setData(data);
+    else {
+      m.addSource("route", { type: "geojson", data });
+      m.addLayer({ id: "route-casing", type: "line", source: "route", paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.9 }, layout: { "line-cap": "round", "line-join": "round" } });
+      m.addLayer({ id: "route-line", type: "line", source: "route", paint: { "line-color": "#c2410c", "line-width": 5 }, layout: { "line-cap": "round", "line-join": "round" } });
+    }
+    if (m.getLayer("route-line")) m.setPaintProperty("route-line", "line-dasharray", r?.flight ? [2, 2] : [1, 0]);
+    if (r?.coords.length) {
+      const b = new maplibregl.LngLatBounds();
+      r.coords.forEach((c) => b.extend(c));
+      m.fitBounds(b, { padding: { top: 80, bottom: 320, left: 380, right: 80 }, pitch: 0, bearing: 0, maxZoom: 15 });
+    }
+  }
+
+  function getMe(): Promise<[number, number]> {
+    if (me) return Promise.resolve(me);
+    return new Promise((res, rej) => navigator.geolocation.getCurrentPosition(
+      (p) => { const c: [number, number] = [p.coords.longitude, p.coords.latitude]; setMe(c); showUser(c[0], c[1]); res(c); },
+      () => rej(new Error("Yol çizmek için konum izni gerekli.")), { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }));
+  }
+
+  async function routeTo(p: AnyPlace, md: Mode = mode) {
+    setGeoErr(null); setRouting(true); setShowSteps(false);
+    try {
+      const from = await getMe();
+      const r = await fetchRoute(from, [p.lng, p.lat], md);
+      setRoute(r); drawRoute(r);
+    } catch (e: any) { setGeoErr(e.message); }
+    finally { setRouting(false); }
+  }
+  function clearRoute() { setRoute(null); drawRoute(null); }
+
+  function go(p: AnyPlace, zoom = 15.5) {
+    setActive(p); setRoute(null); drawRoute(null);
     map.current?.flyTo({ center: [p.lng, p.lat], zoom, pitch: 60, bearing: -20, speed: 1.2 });
     if (window.innerWidth < 768) setOpen(false);
   }
@@ -80,7 +153,7 @@ export default function WorldMap() {
       (pos) => {
         const { longitude: lng, latitude: lat, accuracy } = pos.coords;
         setLocating(false);
-        showUser(lng, lat);
+        showUser(lng, lat); setMe([lng, lat]);
         go(
           {
             name: "Konumum", country: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
@@ -104,7 +177,8 @@ export default function WorldMap() {
     );
   }
 
-  const list = PLACES.filter((p) => (cat === "Tümü" || p.category === cat) &&
+  const base: AnyPlace[] = country ? spots : PLACES;
+  const list = base.filter((p) => (cat === "Tümü" || p.category === cat) &&
     (p.name + p.country).toLocaleLowerCase("tr").includes(q.toLocaleLowerCase("tr")));
 
   return (
@@ -119,6 +193,14 @@ export default function WorldMap() {
           <p className="mt-1 text-sm text-muted-foreground">Bir yere tıkla, harita oraya uçsun.</p>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Yer ara…"
             className="mt-4 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
+          <select value={country} onChange={(e) => pickCountry(e.target.value)}
+            className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+            <option value="">⭐ Öne çıkanlar (dünya)</option>
+            {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+          </select>
+          {loadingC && <p className="mt-2 text-xs text-muted-foreground">Gezi noktaları yükleniyor… (büyük ülkelerde 10-30 sn sürebilir)</p>}
+          {cErr && <p className="mt-2 text-xs text-destructive">{cErr}</p>}
+          {country && !loadingC && spots.length > 0 && <p className="mt-2 text-xs text-muted-foreground">{spots.length} gezi noktası bulundu</p>}
           <div className="mt-3 flex flex-wrap gap-1.5">
             {CATS.map((c) => (
               <button key={c} onClick={() => setCat(c)}
@@ -128,7 +210,7 @@ export default function WorldMap() {
         </div>
         <ul className="flex-1 overflow-y-auto p-2">
           {list.map((p) => (
-            <li key={p.name}>
+            <li key={p.id ?? p.name}>
               <button onClick={() => go(p)}
                 className={`w-full rounded-md px-3 py-2.5 text-left transition hover:bg-accent ${active?.name === p.name ? "bg-accent" : ""}`}>
                 <div className="flex items-center justify-between gap-2">
@@ -155,8 +237,71 @@ export default function WorldMap() {
         <div className="panel absolute bottom-4 left-1/2 z-10 w-[min(420px,calc(100%-2rem))] -translate-x-1/2 p-4 md:left-auto md:right-16 md:translate-x-0">
           <div className="text-xs uppercase tracking-wider text-primary">{active.category} · {active.country}</div>
           <div className="font-display text-xl text-foreground">{active.name}</div>
-          <p className="mt-1 text-sm text-muted-foreground">{active.note}</p>
-          <p className="mt-2 text-xs text-muted-foreground">İpucu: sağ tık + sürükle ile döndür / eğ.</p>
+          {active.note && <p className="mt-1 text-sm text-muted-foreground">{active.note}</p>}
+          {active.wiki && (
+            <a className="mt-1 inline-block text-xs text-primary underline" target="_blank" rel="noreferrer"
+              href={`https://${active.wiki.split(":")[0]}.wikipedia.org/wiki/${encodeURIComponent(active.wiki.split(":").slice(1).join(":"))}`}>Vikipedi'de oku ↗</a>
+          )}
+          {active.category !== "Konum" && (
+            <div className="mt-3">
+              <div className="flex gap-1.5">
+                {(Object.keys(SPEED) as Mode[]).map((md) => (
+                  <button key={md} onClick={() => { setMode(md); if (route) routeTo(active, md); }}
+                    className={`flex-1 rounded-md px-2 py-1 text-xs ${mode === md ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-accent"}`}>{SPEED[md]}</button>
+                ))}
+              </div>
+              <div className="mt-2 flex gap-2">
+                <button onClick={() => routeTo(active)} disabled={routing}
+                  className="flex-1 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60">
+                  {routing ? "Yol hesaplanıyor…" : "🧭 Konumumdan yol çiz"}
+                </button>
+                {route && <button onClick={clearRoute} className="rounded-md border border-border px-3 text-sm">Temizle</button>}
+              </div>
+              {geoErr && <p className="mt-2 text-xs text-destructive">{geoErr}</p>}
+            </div>
+          )}
+          {route && me && (() => {
+            const straight = haversine(me, [active.lng, active.lat]);
+            const br = bearing(me, [active.lng, active.lat]);
+            const arrive = new Date(Date.now() + route.min * 60000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+            const rows: [string, string][] = route.flight ? [
+              ["Yol tipi", "Karayolu bulunamadı — uçuş tahmini"],
+              ["Kuş uçuşu mesafe", `${straight.toFixed(0)} km`],
+              ["Tahmini uçuş süresi", fmtDur(route.min) + " (iniş/kalkış dahil)"],
+              ["Yön", `${br.dir} (${br.deg}°)`],
+              ["Tahmini CO₂", `${Math.round(straight * 0.15)} kg / kişi`],
+            ] : [
+              ["Yol mesafesi", `${route.km.toFixed(1)} km`],
+              ["Kuş uçuşu", `${straight.toFixed(1)} km`],
+              ["Tahmini süre", fmtDur(route.min)],
+              ["Varış saati (şimdi çıkarsan)", arrive],
+              ["Ortalama hız", `${(route.km / (route.min / 60 || 1)).toFixed(0)} km/s`],
+              ["Yön", `${br.dir} (${br.deg}°)`],
+              ["Adım sayısı", `${route.steps.length} manevra`],
+              ...(mode === "car" ? [["Tahmini yakıt", `${(route.km * 0.07).toFixed(1)} L (7 L/100 km)`], ["Tahmini CO₂", `${(route.km * 0.17).toFixed(1)} kg`]] as [string, string][] : []),
+              ...(mode === "foot" ? [["Yaklaşık adım", `${Math.round(route.km * 1350).toLocaleString("tr-TR")} adım`], ["Yakılan kalori", `~${Math.round(route.km * 55)} kcal`]] as [string, string][] : []),
+              ...(mode === "bike" ? [["Yakılan kalori", `~${Math.round(route.km * 30)} kcal`]] as [string, string][] : []),
+            ];
+            return (
+              <div className="mt-3 rounded-md border border-border bg-background/60 p-3">
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                  {rows.map(([k, v]) => (<><dt key={k} className="text-muted-foreground">{k}</dt><dd className="text-right font-medium text-foreground">{v}</dd></>))}
+                </dl>
+                {route.steps.length > 0 && (
+                  <>
+                    <button onClick={() => setShowSteps(!showSteps)} className="mt-2 text-xs text-primary underline">
+                      {showSteps ? "Adımları gizle" : "Adım adım yol tarifini göster"}
+                    </button>
+                    {showSteps && (
+                      <ol className="mt-2 max-h-48 list-decimal space-y-1 overflow-y-auto pl-5 text-xs text-foreground">
+                        {route.steps.map((s, i) => <li key={i}>{s.text} <span className="text-muted-foreground">· {fmtDist(s.dist)}</span></li>)}
+                      </ol>
+                    )}
+                  </>
+                )}
+              </div>
+            );
+          })()}
         </div>
       )}
     </div>

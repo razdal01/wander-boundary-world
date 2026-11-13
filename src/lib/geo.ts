@@ -11,6 +11,7 @@ const cache = new Map<string, Spot[]>();
 
 function cat(t: Record<string, string>) {
   if (t.historic || t.tourism === "museum" || t.amenity === "place_of_worship") return t.tourism === "museum" ? "Müze" : "Tarih";
+  if (t.natural === "beach") return "Sahil";
   if (t.natural || t.tourism === "viewpoint" || t.leisure === "park" || t.boundary) return "Doğa";
   if (t.natural === "beach") return "Sahil";
   return "Gezi";
