@@ -160,3 +160,12 @@ body { font-family: var(--font-sans); }
 .panel { background: color-mix(in oklab, var(--background) 90%, transparent); backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 12px 40px -12px color-mix(in oklab, var(--foreground) 35%, transparent); }
 .place-pin { width: 16px; height: 16px; border-radius: 9999px; background: var(--primary); border: 3px solid var(--background); box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 30%, transparent); cursor: pointer; transition: transform .15s; }
 .place-pin:hover { transform: scale(1.4); }
+/* MapLibre's own .maplibregl-map rule sets position:relative, which would collapse
+   a height-less container to 0px; the container also carries inline positioning. */
+.maplibregl-map { height: 100%; width: 100%; }
+.user-dot { width: 18px; height: 18px; border-radius: 9999px; background: var(--primary); border: 3px solid var(--background); box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 40%, transparent); animation: user-pulse 2.2s ease-out infinite; }
+@keyframes user-pulse {
+  0% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 40%, transparent); }
+  70% { box-shadow: 0 0 0 16px color-mix(in oklab, var(--primary) 0%, transparent); }
+  100% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 0%, transparent); }
+}

@@ -6,25 +6,35 @@ import { PLACES, type Place } from "@/lib/places";
 
 maplibregl.setWorkerUrl(workerUrl);
 const CATS = ["Tümü", "Tarih", "Doğa", "Sahil", "Şehir"];
+const HOME = { center: [32, 39] as [number, number], zoom: 1.6 };
 
 export default function WorldMap() {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
+  const userDot = useRef<maplibregl.Marker | null>(null);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("Tümü");
   const [active, setActive] = useState<Place | null>(null);
   const [open, setOpen] = useState(true);
+  const [locating, setLocating] = useState(false);
+  const [geoErr, setGeoErr] = useState<string | null>(null);
 
   useEffect(() => {
     if (!box.current) return;
     const m = new maplibregl.Map({
       container: box.current,
       style: "https://tiles.openfreemap.org/styles/liberty",
-      center: [32, 39], zoom: 1.6, maxPitch: 75,
+      center: HOME.center, zoom: HOME.zoom, maxPitch: 75,
     });
     map.current = m;
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
     m.addControl(new maplibregl.GlobeControl(), "bottom-right");
+    m.addControl(new maplibregl.GeolocateControl({
+      positionOptions: { enableHighAccuracy: true, timeout: 12000 },
+      fitBoundsOptions: { maxZoom: 15 },
+      trackUserLocation: true,
+      showUserLocation: true,
+    }), "bottom-right");
     m.on("style.load", () => m.setProjection({ type: "globe" }));
     PLACES.forEach((p) => {
       const el = document.createElement("button");
@@ -32,17 +42,66 @@ export default function WorldMap() {
       el.onclick = (e) => { e.stopPropagation(); go(p); };
       new maplibregl.Marker({ element: el }).setLngLat([p.lng, p.lat]).addTo(m);
     });
-    return () => m.remove();
+    const onResize = () => m.resize();
+    window.addEventListener("resize", onResize);
+    return () => { window.removeEventListener("resize", onResize); m.remove(); };
   }, []);
 
-  function go(p: Place) {
+  function go(p: Place, zoom = 15.5) {
     setActive(p);
-    map.current?.flyTo({ center: [p.lng, p.lat], zoom: 15.5, pitch: 60, bearing: -20, speed: 1.2 });
+    map.current?.flyTo({ center: [p.lng, p.lat], zoom, pitch: 60, bearing: -20, speed: 1.2 });
     if (window.innerWidth < 768) setOpen(false);
   }
   function reset() {
     setActive(null);
-    map.current?.flyTo({ center: [32, 39], zoom: 1.6, pitch: 0, bearing: 0 });
+    map.current?.flyTo({ center: HOME.center, zoom: HOME.zoom, pitch: 0, bearing: 0 });
+  }
+
+  function showUser(lng: number, lat: number) {
+    if (!map.current) return;
+    if (userDot.current) {
+      userDot.current.setLngLat([lng, lat]);
+    } else {
+      const el = document.createElement("div");
+      el.className = "user-dot";
+      el.title = "Konumunuz";
+      userDot.current = new maplibregl.Marker({ element: el }).setLngLat([lng, lat]).addTo(map.current);
+    }
+  }
+
+  function whereAmI() {
+    setGeoErr(null);
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setGeoErr("Tarayıcın konum servisi sunmuyor.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { longitude: lng, latitude: lat, accuracy } = pos.coords;
+        setLocating(false);
+        showUser(lng, lat);
+        go(
+          {
+            name: "Konumum", country: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+            category: "Konum", lng, lat,
+            note: `Yaklaşık ${Math.round(accuracy)} metre doğrulukla buradasın.`,
+          },
+          14,
+        );
+      },
+      (err) => {
+        setLocating(false);
+        setGeoErr(
+          err.code === err.PERMISSION_DENIED
+            ? "Konum izni verilmedi. Adres çubuğundaki konum iznini açıp tekrar dene."
+            : err.code === err.TIMEOUT
+              ? "Konum alınamadı, zaman aşımına uğradı. Tekrar dene."
+              : "Konum alınamadı. Cihazının konum servisini aç ve tekrar dene.",
+        );
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
+    );
   }
 
   const list = PLACES.filter((p) => (cat === "Tümü" || p.category === cat) &&
@@ -50,7 +109,7 @@ export default function WorldMap() {
 
   return (
     <div className="relative h-screen w-full overflow-hidden bg-background">
-      <div ref={box} className="absolute inset-0" />
+      <div ref={box} className="h-full w-full" style={{ position: "absolute", inset: 0 }} />
       <button onClick={() => setOpen(!open)} className="panel absolute left-4 top-4 z-20 px-4 py-2 font-display text-sm md:hidden">
         {open ? "Haritayı göster" : "Yerler"}
       </button>
@@ -82,7 +141,15 @@ export default function WorldMap() {
           ))}
           {list.length === 0 && <li className="p-4 text-sm text-muted-foreground">Sonuç yok.</li>}
         </ul>
-        <button onClick={reset} className="m-3 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">🌍 Dünyaya dön</button>
+        <div className="border-t border-border p-3">
+          <button onClick={whereAmI} disabled={locating}
+            className="mb-2 flex w-full items-center justify-center gap-2 rounded-md border border-border bg-secondary px-4 py-2 text-sm font-medium text-secondary-foreground transition hover:bg-accent disabled:opacity-60">
+            <span aria-hidden>📍</span>
+            {locating ? "Konum alınıyor…" : "Konumuma git"}
+          </button>
+          {geoErr && <p className="mb-2 text-xs text-destructive">{geoErr}</p>}
+          <button onClick={reset} className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">🌍 Dünyaya dön</button>
+        </div>
       </aside>
       {active && (
         <div className="panel absolute bottom-4 left-1/2 z-10 w-[min(420px,calc(100%-2rem))] -translate-x-1/2 p-4 md:left-auto md:right-16 md:translate-x-0">
