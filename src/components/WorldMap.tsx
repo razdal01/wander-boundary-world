@@ -12,6 +12,10 @@ maplibregl.setWorkerUrl(workerUrl);
 const CATS = ["Tümü", "Tarih", "Müze", "Doğa", "Sahil", "Şehir", "Gezi"];
 const HOME = { center: [32, 39] as [number, number], zoom: 1.6 };
 
+function toFC(list: AnyPlace[]): any {
+  return { type: "FeatureCollection", features: list.map((p, i) => ({ type: "Feature", properties: { i }, geometry: { type: "Point", coordinates: [p.lng, p.lat] } })) };
+}
+
 export default function WorldMap() {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
@@ -23,7 +27,11 @@ export default function WorldMap() {
   const [spots, setSpots] = useState<AnyPlace[]>([]);
   const [loadingC, setLoadingC] = useState(false);
   const [cErr, setCErr] = useState<string | null>(null);
-  const spotMarkers = useRef<maplibregl.Marker[]>([]);
+  const pinData = useRef<AnyPlace[]>(PLACES);
+  function setPins(list: AnyPlace[]) {
+    pinData.current = list;
+    (map.current?.getSource("pins") as maplibregl.GeoJSONSource | undefined)?.setData(toFC(list));
+  }
   const [me, setMe] = useState<[number, number] | null>(null);
   const [mode, setMode] = useState<Mode>("car");
   const [route, setRoute] = useState<Route | null>(null);
@@ -39,6 +47,7 @@ export default function WorldMap() {
       container: box.current,
       style: "https://tiles.openfreemap.org/styles/liberty",
       center: HOME.center, zoom: HOME.zoom, maxPitch: 75,
+      fadeDuration: 0, maxTileCacheSize: 400, attributionControl: { compact: true },
     });
     map.current = m;
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
@@ -50,11 +59,17 @@ export default function WorldMap() {
       showUserLocation: true,
     }), "bottom-right");
     m.on("style.load", () => m.setProjection({ type: "globe" }));
-    PLACES.forEach((p) => {
-      const el = document.createElement("button");
-      el.className = "place-pin"; el.title = p.name;
-      el.onclick = (e) => { e.stopPropagation(); go(p); };
-      new maplibregl.Marker({ element: el }).setLngLat([p.lng, p.lat]).addTo(m);
+    m.on("load", () => {
+      m.addSource("pins", { type: "geojson", data: toFC(PLACES) });
+      m.addLayer({ id: "pins", type: "circle", source: "pins", paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 4, 8, 8],
+        "circle-color": "#c2410c", "circle-stroke-color": "#ffffff", "circle-stroke-width": 2,
+      } });
+      m.on("click", "pins", (e) => { const i = e.features?.[0]?.properties?.i; if (i != null) go(pinData.current[i]); });
+      m.on("mouseenter", "pins", () => { m.getCanvas().style.cursor = "pointer"; });
+      m.on("mouseleave", "pins", () => { m.getCanvas().style.cursor = ""; });
+      const p = PLACES[Math.floor(Math.random() * PLACES.length)];
+      m.flyTo({ center: [p.lng, p.lat], zoom: 4, pitch: 35, speed: 0.6, essential: true });
     });
     const onResize = () => m.resize();
     window.addEventListener("resize", onResize);
@@ -63,8 +78,7 @@ export default function WorldMap() {
 
   async function pickCountry(code: string) {
     setCountry(code); setCErr(null); setSpots([]);
-    spotMarkers.current.forEach((mk) => mk.remove()); spotMarkers.current = [];
-    if (!code) return;
+    if (!code) { setPins(PLACES); return; }
     setLoadingC(true);
     try {
       const list = await fetchCountrySpots(code);
@@ -72,13 +86,8 @@ export default function WorldMap() {
       if (!list.length) setCErr("Bu ülke için kayıtlı gezi noktası bulunamadı.");
       const m = map.current; if (!m) return;
       const b = new maplibregl.LngLatBounds();
-      list.forEach((p) => {
-        const el = document.createElement("button");
-        el.className = "place-pin place-pin-sm"; el.title = p.name;
-        el.onclick = (e) => { e.stopPropagation(); go(p); };
-        spotMarkers.current.push(new maplibregl.Marker({ element: el }).setLngLat([p.lng, p.lat]).addTo(m));
-        b.extend([p.lng, p.lat]);
-      });
+      setPins(list);
+      list.forEach((p) => b.extend([p.lng, p.lat]));
       if (list.length) m.fitBounds(b, { padding: 80, maxZoom: 9, pitch: 30 });
     } catch (e: any) { setCErr(e.message || "Yerler alınamadı, tekrar dene."); }
     finally { setLoadingC(false); }
