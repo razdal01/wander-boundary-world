@@ -28,3 +28,5 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Keep Türkiye's attraction catalogue in a browser-safe data module and return it directly from country discovery; it must not depend on the worldwide service's availability or result cap.
