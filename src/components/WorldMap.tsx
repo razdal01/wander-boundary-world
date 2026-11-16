@@ -65,10 +65,10 @@ export default function WorldMap() {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 4, 8, 8],
         "circle-color": "#c2410c", "circle-stroke-color": "#ffffff", "circle-stroke-width": 2,
       } });
-      m.on("click", "pins", (e) => { const i = e.features?.[0]?.properties?.i; if (i != null) go(pinData.current[i]); });
+      m.on("click", "pins", (e) => { const i = e.features?.[0]?.properties?.i; if (i != null) { const pl = pinData.current[i]; if (pl) go(pl); } });
       m.on("mouseenter", "pins", () => { m.getCanvas().style.cursor = "pointer"; });
       m.on("mouseleave", "pins", () => { m.getCanvas().style.cursor = ""; });
-      const p = PLACES[Math.floor(Math.random() * PLACES.length)];
+      const p = PLACES[Math.floor(Math.random() * PLACES.length)]!;
       m.flyTo({ center: [p.lng, p.lat], zoom: 4, pitch: 35, speed: 0.6, essential: true });
     });
     const onResize = () => m.resize();
