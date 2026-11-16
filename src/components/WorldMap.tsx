@@ -24,6 +24,8 @@ export default function WorldMap() {
   const [cat, setCat] = useState("Tümü");
   const [active, setActive] = useState<AnyPlace | null>(null);
   const [country, setCountry] = useState("");
+  const [welcome, setWelcome] = useState(true);
+  const [wq, setWq] = useState("");
   const [spots, setSpots] = useState<AnyPlace[]>([]);
   const [loadingC, setLoadingC] = useState(false);
   const [cErr, setCErr] = useState<string | null>(null);
@@ -77,6 +79,7 @@ export default function WorldMap() {
   }, []);
 
   async function pickCountry(code: string) {
+    setWelcome(false);
     setCountry(code); setCErr(null); setSpots([]);
     if (!code) { setPins(PLACES); return; }
     setLoadingC(true);
@@ -193,6 +196,31 @@ export default function WorldMap() {
   return (
     <div className="relative h-screen w-full overflow-hidden bg-background">
       <div ref={box} className="h-full w-full" style={{ position: "absolute", inset: 0 }} />
+      {welcome && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center p-4">
+          <div className="panel w-[min(440px,100%)] p-6 text-center">
+            <h2 className="font-display text-2xl text-foreground md:text-3xl">Hangi ülkenin gezilecek yerlerini görmek istersiniz?</h2>
+            <div className="mt-4 flex flex-wrap justify-center gap-1.5">
+              {["TR","IT","JP","FR","ES","GR","EG","US"].map((c) => (
+                <button key={c} onClick={() => pickCountry(c)} className="rounded-full bg-secondary px-3 py-1 text-sm text-secondary-foreground hover:bg-accent">{COUNTRIES.find((x) => x.code === c)?.name}</button>
+              ))}
+            </div>
+            <input value={wq} onChange={(e) => setWq(e.target.value)} placeholder="Ülke ara…"
+              className="mt-4 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
+            {wq && <ul className="mt-2 max-h-40 overflow-y-auto text-left">
+              {COUNTRIES.filter((c) => c.name.toLocaleLowerCase("tr").includes(wq.toLocaleLowerCase("tr"))).slice(0, 8).map((c) => (
+                <li key={c.code}><button onClick={() => pickCountry(c.code)} className="w-full rounded px-3 py-1.5 text-sm hover:bg-accent">{c.name}</button></li>
+              ))}
+            </ul>}
+            <button onClick={() => setWelcome(false)} className="mt-4 text-sm text-muted-foreground underline">🌍 Dünyayı serbest keşfet</button>
+          </div>
+        </div>
+      )}
+      {!welcome && (
+        <button onClick={() => setWelcome(true)} className="panel absolute left-1/2 top-4 z-20 hidden -translate-x-1/2 px-4 py-2 text-sm md:block">
+          {country ? `${COUNTRIES.find((x) => x.code === country)?.name}${spots.length ? ` · ${spots.length} gezi noktası` : ""}` : "🌍 Dünya"} · <span className="text-primary">Değiştir ▾</span>
+        </button>
+      )}
       <button onClick={() => setOpen(!open)} className="panel absolute left-4 top-4 z-20 px-4 py-2 font-display text-sm md:hidden">
         {open ? "Haritayı göster" : "Yerler"}
       </button>
