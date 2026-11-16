@@ -7,8 +7,8 @@ const dn = new Intl.DisplayNames(["tr"], { type: "region" });
 export const countryName = (c: string) => { try { return dn.of(c) ?? c; } catch { return c; } };
 export const COUNTRIES = ISO.map((code) => ({ code, name: countryName(code) })).sort((a, b) => a.name.localeCompare(b.name, "tr"));
 
-/** Ülke büyüklüğüne göre hedef sayı: küçük ülkelerde ne varsa, büyüklerde 60. */
-export const LIMIT = 60;
+/** Ülke büyüklüğüne göre hedef sayı: küçük ülkelerde ne varsa, büyüklerde 150. */
+export const LIMIT = 150;
 const cache = new Map<string, Spot[]>();
 
 function cat(t: any) {
@@ -24,11 +24,11 @@ export async function fetchCountrySpots(code: string): Promise<Spot[]> {
   if (code === "TR") return TURKEY_PLACES;
   const cached = cache.get(code);
   if (cached) return cached;
-  const q = `[out:json][timeout:90];area["ISO3166-1"="${code}"][admin_level=2]->.a;(
+  const q = `[out:json][timeout:120];area["ISO3166-1"="${code}"][admin_level=2]->.a;(
 nwr["tourism"~"^(attraction|museum|viewpoint|theme_park|zoo)$"]["wikidata"]["name"](area.a);
 nwr["historic"~"^(castle|monument|archaeological_site|ruins|fort|palace)$"]["wikidata"]["name"](area.a);
 nwr["natural"~"^(peak|volcano|waterfall|beach|cave_entrance|bay)$"]["wikipedia"]["name"](area.a);
-nwr["boundary"="national_park"]["wikidata"]["name"](area.a););out tags center 250;`;
+nwr["boundary"="national_park"]["wikidata"]["name"](area.a););out tags center 600;`;
   const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(q) });
   if (!r.ok) throw new Error("Yerler alınamadı (" + r.status + ")");
   const j = await r.json();
