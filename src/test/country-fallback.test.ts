@@ -14,7 +14,7 @@ describe("her ülke için en az bir gezilecek yer", () => {
     try {
       const spots = await fetchCountrySpots("TV"); // Tuvalu
       expect(spots.length).toBeGreaterThanOrEqual(1);
-      expect(spots[0].name).toBe("Funafuti Lagünü");
+      expect(spots[0]?.name).toBe("Funafuti Lagünü");
     } finally {
       network.mockRestore();
     }
