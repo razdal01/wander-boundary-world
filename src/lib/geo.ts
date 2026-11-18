@@ -1,4 +1,5 @@
 import { TURKEY_PLACES } from "./turkey-places";
+import { COUNTRY_FALLBACK } from "./country-fallback";
 
 export type Spot = { id: string; name: string; country: string; category: string; lng: number; lat: number; note: string; wiki?: string };
 
@@ -24,16 +25,27 @@ export async function fetchCountrySpots(code: string): Promise<Spot[]> {
   if (code === "TR") return TURKEY_PLACES;
   const cached = cache.get(code);
   if (cached) return cached;
+  const seen = new Set<string>();
+  const out: Spot[] = [];
+  // Her ülkede en az bir yer garantisi: önce yerleşik yedek katalog eklenir.
+  for (const [i, f] of (COUNTRY_FALLBACK[code] ?? []).entries()) {
+    seen.add(f.name);
+    out.push({ id: `fb-${code}-${i}`, name: f.name, country: countryName(code), category: f.category, lng: f.lng, lat: f.lat, note: f.note });
+  }
   const q = `[out:json][timeout:120];area["ISO3166-1"="${code}"][admin_level=2]->.a;(
 nwr["tourism"~"^(attraction|museum|viewpoint|theme_park|zoo)$"]["wikidata"]["name"](area.a);
 nwr["historic"~"^(castle|monument|archaeological_site|ruins|fort|palace)$"]["wikidata"]["name"](area.a);
 nwr["natural"~"^(peak|volcano|waterfall|beach|cave_entrance|bay)$"]["wikipedia"]["name"](area.a);
 nwr["boundary"="national_park"]["wikidata"]["name"](area.a););out tags center 600;`;
-  const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(q) });
-  if (!r.ok) throw new Error("Yerler alınamadı (" + r.status + ")");
-  const j = await r.json();
-  const seen = new Set<string>();
-  const out: Spot[] = [];
+  let j: any = { elements: [] };
+  try {
+    const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(q) });
+    if (!r.ok) throw new Error("Yerler alınamadı (" + r.status + ")");
+    j = await r.json();
+  } catch (e) {
+    // Servis ulaşılamazsa yedek katalogla devam et; hiç yer yoksa hatayı yükselt.
+    if (out.length === 0) throw e;
+  }
   // Wikipedia makalesi olanları öne al, isim tekrarlarını ele
   const els = (j.elements as any[]).sort((a, b) => (b.tags.wikipedia ? 1 : 0) - (a.tags.wikipedia ? 1 : 0));
   for (const e of els) {
