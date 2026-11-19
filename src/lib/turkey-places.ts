@@ -2,6 +2,50 @@ import type { Place } from "./places";
 
 // Coordinates identify the attraction, not its province's city centre.
 // Expand this catalogue independently of the live worldwide discovery service.
+export const TURKEY_PROVINCES = [
+  { code: "01", name: "Adana" }, { code: "02", name: "Adıyaman" },
+  { code: "03", name: "Afyonkarahisar" }, { code: "04", name: "Ağrı" },
+  { code: "05", name: "Amasya" }, { code: "06", name: "Ankara" },
+  { code: "07", name: "Antalya" }, { code: "08", name: "Artvin" },
+  { code: "09", name: "Aydın" }, { code: "10", name: "Balıkesir" },
+  { code: "11", name: "Bilecik" }, { code: "12", name: "Bingöl" },
+  { code: "13", name: "Bitlis" }, { code: "14", name: "Bolu" },
+  { code: "15", name: "Burdur" }, { code: "16", name: "Bursa" },
+  { code: "17", name: "Çanakkale" }, { code: "18", name: "Çankırı" },
+  { code: "19", name: "Çorum" }, { code: "20", name: "Denizli" },
+  { code: "21", name: "Diyarbakır" }, { code: "22", name: "Edirne" },
+  { code: "23", name: "Elazığ" }, { code: "24", name: "Erzincan" },
+  { code: "25", name: "Erzurum" }, { code: "26", name: "Eskişehir" },
+  { code: "27", name: "Gaziantep" }, { code: "28", name: "Giresun" },
+  { code: "29", name: "Gümüşhane" }, { code: "30", name: "Hakkari" },
+  { code: "31", name: "Hatay" }, { code: "32", name: "Isparta" },
+  { code: "33", name: "Mersin" }, { code: "34", name: "İstanbul" },
+  { code: "35", name: "İzmir" }, { code: "36", name: "Kars" },
+  { code: "37", name: "Kastamonu" }, { code: "38", name: "Kayseri" },
+  { code: "39", name: "Kırklareli" }, { code: "40", name: "Kırşehir" },
+  { code: "41", name: "Kocaeli" }, { code: "42", name: "Konya" },
+  { code: "43", name: "Kütahya" }, { code: "44", name: "Malatya" },
+  { code: "45", name: "Manisa" }, { code: "46", name: "Kahramanmaraş" },
+  { code: "47", name: "Mardin" }, { code: "48", name: "Muğla" },
+  { code: "49", name: "Muş" }, { code: "50", name: "Nevşehir" },
+  { code: "51", name: "Niğde" }, { code: "52", name: "Ordu" },
+  { code: "53", name: "Rize" }, { code: "54", name: "Sakarya" },
+  { code: "55", name: "Samsun" }, { code: "56", name: "Siirt" },
+  { code: "57", name: "Sinop" }, { code: "58", name: "Sivas" },
+  { code: "59", name: "Tekirdağ" }, { code: "60", name: "Tokat" },
+  { code: "61", name: "Trabzon" }, { code: "62", name: "Tunceli" },
+  { code: "63", name: "Şanlıurfa" }, { code: "64", name: "Uşak" },
+  { code: "65", name: "Van" }, { code: "66", name: "Yozgat" },
+  { code: "67", name: "Zonguldak" }, { code: "68", name: "Aksaray" },
+  { code: "69", name: "Bayburt" }, { code: "70", name: "Karaman" },
+  { code: "71", name: "Kırıkkale" }, { code: "72", name: "Batman" },
+  { code: "73", name: "Şırnak" }, { code: "74", name: "Bartın" },
+  { code: "75", name: "Ardahan" }, { code: "76", name: "Iğdır" },
+  { code: "77", name: "Yalova" }, { code: "78", name: "Karabük" },
+  { code: "79", name: "Kilis" }, { code: "80", name: "Osmaniye" },
+  { code: "81", name: "Düzce" },
+] as const;
+
 type Entry = [name: string, province: string, category: string, lng: number, lat: number, note: string];
 const entries: Entry[] = [
   ["Ayasofya", "İstanbul", "Tarih", 28.9802, 41.0086, "Bizans ve Osmanlı dönemlerinin anıtsal yapısı; Sultanahmet'te."],
@@ -213,6 +257,17 @@ const entries: Entry[] = [
   ["Anemurium Antik Kenti", "Mersin", "Tarih", 32.8514, 36.0231, "Deniz kıyısında antik kent, hamamlar ve nekropol."],
   ["Mamure Kalesi", "Mersin", "Tarih", 32.8947, 36.0833, "Anamur'da deniz kıyısındaki büyük Orta Çağ kalesi."],
   ["Taşköprü", "Adana", "Tarih", 35.3344, 36.9878, "Seyhan Nehri üzerindeki tarihi taş köprü."],
+  ["Sabancı Merkez Camii", "Adana", "Tarih", 35.3341, 36.9917, "Seyhan Nehri kıyısındaki altı minareli cami; geniş kubbesi ve taş işçiliğiyle öne çıkar."],
+  ["Adana Ulu Camii", "Adana", "Tarih", 35.331, 36.9848, "Ramazanoğulları döneminden kalan cami; avlu, minare ve çini süslemeleri görülebilir."],
+  ["Adana Müzesi", "Adana", "Müze", 35.3131, 36.9951, "Bölgenin tarih öncesi, Hitit, Roma ve Osmanlı dönemlerinden eserleri."],
+  ["Büyük Saat Kulesi", "Adana", "Tarih", 35.3302, 36.9839, "Eski kent merkezindeki Osmanlı saat kulesi; çevresinde tarihi çarşı sokakları bulunur."],
+  ["Seyhan Baraj Gölü", "Adana", "Doğa", 35.2764, 37.079, "Kentin batısında göl manzarası, kıyı yürüyüşleri ve gün batımı seyri."],
+  ["Yılankale", "Adana", "Tarih", 35.7478, 37.0149, "Ceyhan yakınında kayalık tepeye kurulmuş Orta Çağ kalesi; surları ve ovaya bakan manzarasıyla bilinir."],
+  ["Misis Köprüsü", "Adana", "Tarih", 35.6259, 36.9567, "Ceyhan Nehri üzerindeki dokuz gözlü tarihi köprü; Misis antik yerleşiminin yanında."],
+  ["Ayas Kalesi", "Adana", "Tarih", 35.7926, 36.7677, "Yumurtalık'ta Akdeniz kıyısındaki tarihi kale; liman yerleşimiyle birlikte gezilebilir."],
+  ["Feke Kalesi", "Adana", "Tarih", 35.9517, 37.8602, "Feke'de sarp kaya üzerindeki Orta Çağ kalesi; vadi ve Toroslar manzarası."],
+  ["Saimbeyli Kalesi", "Adana", "Tarih", 36.0927, 37.9856, "Saimbeyli'de tarihi yolları kontrol eden kale kalıntıları ve çevresindeki eski yerleşim."],
+  ["Belemedik Tabiat Parkı", "Adana", "Doğa", 34.9185, 37.3352, "Pozantı'da çam ormanları, dere kenarı ve doğa yürüyüşü alanları."],
   ["Varda Köprüsü", "Adana", "Tarih", 34.9767, 37.2411, "Karaisalı'da yüksek demiryolu viyadüğü; çevreden izlenir."],
   ["Kapıkaya Kanyonu", "Adana", "Doğa", 35.0186, 37.2094, "Çakıt Çayı boyunca kaya duvarları ve yürüyüş yolu."],
   ["Anavarza Antik Kenti", "Adana", "Tarih", 35.8911, 37.2525, "Antik surlar, zafer kapısı ve tepedeki kale."],
@@ -274,14 +329,27 @@ const entries: Entry[] = [
   ["Kilis Ravanda Kalesi", "Kilis", "Tarih", 36.9225, 36.9117, "Polateli yakınında tepe üzerindeki tarihi kale."],
 ];
 
-export const TURKEY_PLACES: (Place & { id: string })[] = entries.map(
-  ([name, province, category, lng, lat, note], index) => ({
-    id: `tr-catalogue-${index}`,
-    name,
-    country: `Türkiye · ${province}`,
-    category,
-    lng,
-    lat,
-    note,
-  }),
-);
+export type TurkeyPlace = Place & { id: string; province: string; plate: string };
+
+function plateFor(province: string) {
+  const index = TURKEY_PROVINCES.findIndex((p) => p.name === province);
+  if (index < 0) throw new Error(`Bilinmeyen il: ${province}`);
+  return String(index + 1).padStart(2, "0");
+}
+
+export const TURKEY_PLACES: TurkeyPlace[] = entries
+  .map(([name, province, category, lng, lat, note], index) => {
+    const plate = plateFor(province);
+    return {
+      id: `tr-catalogue-${index}`,
+      name,
+      country: `Türkiye · ${plate} ${province}`,
+      province,
+      plate,
+      category,
+      lng,
+      lat,
+      note,
+    };
+  })
+  .sort((a, b) => Number(a.plate) - Number(b.plate));

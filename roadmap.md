@@ -1,0 +1,7 @@
+# Türkiye 01–81 çalışması
+
+- [x] Kataloğu plaka kodu 01–81 sırasına getir ve il seçimini ekle.
+- [x] İlk durak olan 01 Adana'nın gezilecek yerlerini genişlet.
+- [x] Sıralama, il kapsamı ve Adana kurallarını testlerle doğrula.
+
+Sıradaki il: 02 Adıyaman.

@@ -4,8 +4,9 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { PLACES, type Place } from "@/lib/places";
 import { COUNTRIES, fetchCountrySpots, fetchRoute, haversine, bearing, fmtDur, fmtDist, type Mode, type Route } from "@/lib/geo";
+import { TURKEY_PROVINCES } from "@/lib/turkey-places";
 
-type AnyPlace = Place & { id?: string; wiki?: string };
+type AnyPlace = Place & { id?: string; wiki?: string; province?: string; plate?: string };
 const SPEED: Record<Mode, string> = { car: "🚗 Araba", bike: "🚲 Bisiklet", foot: "🚶 Yürüyüş" };
 
 maplibregl.setWorkerUrl(workerUrl);
@@ -24,6 +25,7 @@ export default function WorldMap() {
   const [cat, setCat] = useState("Tümü");
   const [active, setActive] = useState<AnyPlace | null>(null);
   const [country, setCountry] = useState("");
+  const [province, setProvince] = useState("");
   const [welcome, setWelcome] = useState(true);
   const [wq, setWq] = useState("");
   const [spots, setSpots] = useState<AnyPlace[]>([]);
@@ -62,7 +64,7 @@ export default function WorldMap() {
     }), "bottom-right");
     m.on("style.load", () => m.setProjection({ type: "globe" }));
     m.on("load", () => {
-      m.addSource("pins", { type: "geojson", data: toFC(PLACES) });
+      m.addSource("pins", { type: "geojson", data: toFC(pinData.current) });
       m.addLayer({ id: "pins", type: "circle", source: "pins", paint: {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 4, 8, 8],
         "circle-color": "#c2410c", "circle-stroke-color": "#ffffff", "circle-stroke-width": 2,
@@ -70,8 +72,10 @@ export default function WorldMap() {
       m.on("click", "pins", (e) => { const i = e.features?.[0]?.properties?.["i"]; if (i != null) { const pl = pinData.current[i]; if (pl) go(pl); } });
       m.on("mouseenter", "pins", () => { m.getCanvas().style.cursor = "pointer"; });
       m.on("mouseleave", "pins", () => { m.getCanvas().style.cursor = ""; });
-      const p = PLACES[Math.floor(Math.random() * PLACES.length)]!;
-      m.flyTo({ center: [p.lng, p.lat], zoom: 4, pitch: 35, speed: 0.6, essential: true });
+      if (pinData.current === PLACES) {
+        const p = PLACES[Math.floor(Math.random() * PLACES.length)]!;
+        m.flyTo({ center: [p.lng, p.lat], zoom: 4, pitch: 35, speed: 0.6, essential: true });
+      }
     });
     const onResize = () => m.resize();
     window.addEventListener("resize", onResize);
@@ -81,6 +85,7 @@ export default function WorldMap() {
   async function pickCountry(code: string) {
     setWelcome(false);
     setCountry(code); setCErr(null); setSpots([]);
+    setProvince(code === "TR" ? "01" : "");
     if (!code) { setPins(PLACES); return; }
     setLoadingC(true);
     try {
@@ -88,12 +93,30 @@ export default function WorldMap() {
       setSpots(list);
       if (!list.length) setCErr("Bu ülke için kayıtlı gezi noktası bulunamadı.");
       const m = map.current; if (!m) return;
+      const visible = code === "TR" ? list.filter((p) => p.plate === "01") : list;
       const b = new maplibregl.LngLatBounds();
-      setPins(list);
-      list.forEach((p) => b.extend([p.lng, p.lat]));
-      if (list.length) m.fitBounds(b, { padding: 80, maxZoom: 9, pitch: 30 });
+      setPins(visible);
+      visible.forEach((p) => b.extend([p.lng, p.lat]));
+      if (visible.length) m.fitBounds(b, { padding: 80, maxZoom: code === "TR" ? 11 : 9, pitch: 30 });
     } catch (e: any) { setCErr(e.message || "Yerler alınamadı, tekrar dene."); }
     finally { setLoadingC(false); }
+  }
+
+  function pickProvince(code: string) {
+    setProvince(code); setQ(""); setCat("Tümü");
+    setActive(null); setRoute(null); drawRoute(null);
+    const visible = code ? spots.filter((p) => p.plate === code) : spots;
+    setPins(visible);
+    const m = map.current; if (!m || !visible.length) return;
+    const b = new maplibregl.LngLatBounds();
+    visible.forEach((p) => b.extend([p.lng, p.lat]));
+    m.fitBounds(b, { padding: 80, maxZoom: 11, pitch: 30 });
+  }
+
+  function stepProvince(offset: number) {
+    const index = TURKEY_PROVINCES.findIndex((p) => p.code === province);
+    const next = TURKEY_PROVINCES[index + offset];
+    if (next) pickProvince(next.code);
   }
 
   function drawRoute(r: Route | null) {
@@ -190,7 +213,9 @@ export default function WorldMap() {
   }
 
   const base: AnyPlace[] = country ? spots : PLACES;
-  const list = base.filter((p) => (cat === "Tümü" || p.category === cat) &&
+  const provinceIndex = TURKEY_PROVINCES.findIndex((p) => p.code === province);
+  const list = base.filter((p) => (country !== "TR" || !province || p.plate === province) &&
+    (cat === "Tümü" || p.category === cat) &&
     (p.name + p.country).toLocaleLowerCase("tr").includes(q.toLocaleLowerCase("tr")));
 
   return (
@@ -230,6 +255,24 @@ export default function WorldMap() {
             <option value="">⭐ Öne çıkanlar (dünya)</option>
             {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
           </select>
+          {country === "TR" && !loadingC && (
+            <div className="mt-3 rounded-md border border-border bg-secondary/50 p-2">
+              <label htmlFor="turkey-province" className="text-xs font-medium text-muted-foreground">İl il keşfet · 01–81</label>
+              <select id="turkey-province" value={province} onChange={(e) => pickProvince(e.target.value)}
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                <option value="">Tüm iller · {spots.length} yer</option>
+                {TURKEY_PROVINCES.map((p) => (
+                  <option key={p.code} value={p.code}>{p.code} {p.name} · {spots.filter((s) => s.plate === p.code).length} yer</option>
+                ))}
+              </select>
+              <div className="mt-2 flex gap-2">
+                <button onClick={() => stepProvince(-1)} disabled={provinceIndex <= 0}
+                  className="flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-xs hover:bg-accent disabled:opacity-40">← Önceki il</button>
+                <button onClick={() => stepProvince(1)} disabled={provinceIndex < 0 || provinceIndex === 80}
+                  className="flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-xs hover:bg-accent disabled:opacity-40">Sonraki il →</button>
+              </div>
+            </div>
+          )}
           {loadingC && <p className="mt-2 text-xs text-muted-foreground">Gezi noktaları yükleniyor… (büyük ülkelerde 10-30 sn sürebilir)</p>}
           {cErr && <p className="mt-2 text-xs text-destructive">{cErr}</p>}
           {country && !loadingC && spots.length > 0 && <p className="mt-2 text-xs text-muted-foreground">{spots.length} gezi noktası bulundu</p>}
