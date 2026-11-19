@@ -1,4 +1,5 @@
 import type { Place } from "./places";
+import { EXTRA_ENTRIES } from "./turkey-places-extra";
 
 // Coordinates identify the attraction, not its province's city centre.
 // Expand this catalogue independently of the live worldwide discovery service.
@@ -337,7 +338,7 @@ function plateFor(province: string) {
   return String(index + 1).padStart(2, "0");
 }
 
-export const TURKEY_PLACES: TurkeyPlace[] = entries
+export const TURKEY_PLACES: TurkeyPlace[] = [...entries, ...EXTRA_ENTRIES.filter(([n]) => !entries.some((e) => e[0] === n))]
   .map(([name, province, category, lng, lat, note], index) => {
     const plate = plateFor(province);
     return {
