@@ -37,19 +37,22 @@ describe("Türkiye discovery catalogue", () => {
     expect(TURKEY_PROVINCES[80]).toEqual({ code: "81", name: "Düzce" });
   });
 
-  it("keeps at least one place in every province and sorts by plate code", () => {
+  it("keeps at least 40 places in every province and sorts by plate code", () => {
+    expect(TURKEY_PLACES).toHaveLength(3240);
     const covered = new Set(TURKEY_PLACES.map((p) => p.plate));
     expect(covered.size).toBe(81);
-    for (const province of TURKEY_PROVINCES) expect(covered.has(province.code)).toBe(true);
+    for (const province of TURKEY_PROVINCES) {
+      expect(TURKEY_PLACES.filter((p) => p.plate === province.code).length).toBeGreaterThanOrEqual(40);
+    }
     const plates = TURKEY_PLACES.map((p) => p.plate);
     expect(plates).toEqual([...plates].sort());
     expect(TURKEY_PLACES[0]?.province).toBe("Adana");
     expect(TURKEY_PLACES.at(-1)?.province).toBe("Düzce");
   });
 
-  it("expands the first stop, 01 Adana, to 15 places", () => {
+  it("expands the first stop, 01 Adana, to 40 places", () => {
     const adana = TURKEY_PLACES.filter((p) => p.plate === "01");
-    expect(adana).toHaveLength(15);
+    expect(adana).toHaveLength(40);
     expect(adana.map((p) => p.name)).toEqual(expect.arrayContaining([
       "Sabancı Merkez Camii", "Adana Müzesi", "Yılankale", "Belemedik Tabiat Parkı",
     ]));

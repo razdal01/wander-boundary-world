@@ -44,6 +44,7 @@ export default function WorldMap() {
   const [open, setOpen] = useState(true);
   const [locating, setLocating] = useState(false);
   const [geoErr, setGeoErr] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(60);
 
   useEffect(() => {
     if (!box.current) return;
@@ -284,7 +285,7 @@ export default function WorldMap() {
           </div>
         </div>
         <ul className="flex-1 overflow-y-auto p-2">
-          {list.map((p) => (
+          {list.slice(0, visibleCount).map((p) => (
             <li key={p.id ?? p.name}>
               <button onClick={() => go(p)}
                 className={`w-full rounded-md px-3 py-2.5 text-left transition hover:bg-accent ${active?.name === p.name ? "bg-accent" : ""}`}>
@@ -297,6 +298,14 @@ export default function WorldMap() {
             </li>
           ))}
           {list.length === 0 && <li className="p-4 text-sm text-muted-foreground">Sonuç yok.</li>}
+          {list.length > visibleCount && (
+            <li className="p-2">
+              <button onClick={() => setVisibleCount((count) => count + 60)}
+                className="w-full rounded-md border border-border bg-secondary px-3 py-2 text-sm text-secondary-foreground hover:bg-accent">
+                Daha fazla göster · {list.length - visibleCount} yer kaldı
+              </button>
+            </li>
+          )}
         </ul>
         <div className="border-t border-border p-3">
           <button onClick={whereAmI} disabled={locating}
