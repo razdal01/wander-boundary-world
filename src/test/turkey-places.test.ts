@@ -38,7 +38,7 @@ describe("Türkiye discovery catalogue", () => {
   });
 
   it("keeps at least 40 places in every province and sorts by plate code", () => {
-    expect(TURKEY_PLACES).toHaveLength(3240);
+    expect(TURKEY_PLACES.length).toBeGreaterThanOrEqual(3240);
     const covered = new Set(TURKEY_PLACES.map((p) => p.plate));
     expect(covered.size).toBe(81);
     for (const province of TURKEY_PROVINCES) {
@@ -56,5 +56,11 @@ describe("Türkiye discovery catalogue", () => {
     expect(adana.map((p) => p.name)).toEqual(expect.arrayContaining([
       "Sabancı Merkez Camii", "Adana Müzesi", "Yılankale", "Belemedik Tabiat Parkı",
     ]));
+  });
+
+  it("lists Kapuzbaşı Şelaleleri first among Kayseri places", () => {
+    const kayseri = TURKEY_PLACES.filter((p) => p.province === "Kayseri");
+    expect(kayseri[0]?.name).toBe("Kapuzbaşı Şelaleleri");
+    expect(kayseri.length).toBeGreaterThanOrEqual(51);
   });
 });

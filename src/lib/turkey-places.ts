@@ -329,7 +329,7 @@ const entries: Entry[] = [
   ["Döner Kümbet", "Kayseri", "Tarih", 35.4958, 38.7147, "Zengin taş süslemeleriyle Selçuklu kümbet mimarisinin simgesi."],
   ["Sahabiye Medresesi", "Kayseri", "Tarih", 35.4867, 38.7228, "Cumhuriyet Meydanı yakınında taç kapısıyla ünlü Selçuklu medresesi."],
   ["Millî Mücadele Müzesi (Kayseri Lisesi)", "Kayseri", "Müze", 35.4825, 38.7160, "Çanakkale ve Kurtuluş Savaşı'nda şehit verdiği öğrencilerle anılan tarihi lise."],
-  ["Kayseri Kapalı Çarşı", "Kayseri", "Kültür", 35.4870, 38.7210, "Osmanlı dönemi çarşısı; pastırma, sucuk ve mantı durakları."],
+  ["Kayseri Kapalı Çarşı", "Kayseri", "Tarih", 35.4870, 38.7210, "Osmanlı dönemi çarşısı; pastırma, sucuk ve mantı durakları."],
   ["Aladağlar Millî Parkı (Yahyalı)", "Kayseri", "Doğa", 35.2500, 37.8700, "Derebaşı, Emli ve Kapuzbaşı çevresinde dağcılık ve kanyon rotaları."],
   ["Erciyes Kayak Merkezi", "Kayseri", "Doğa", 35.4531, 38.5414, "Volkanik dağ yamaçlarında kış sporları ve dağ manzarası."],
   ["Kültepe Kaniş-Karum", "Kayseri", "Tarih", 35.6361, 38.8503, "Asur ticaret kolonileri ve Anadolu'nun erken yazılı tarihi."],
