@@ -1,14 +1,16 @@
-# Welcome to your Lovable project
+# Wander Boundary World
+
+Bir web sitesi oluştur. Bu web sitesi dünya haritası olsun 3 boyutlu olsun. büyütüp küçültebilelim ve detaylı olsun sınırlar iller ilçeler hepsi çizilsin. sonra da gezilebilecek yerlere o haritadan bakabilelim kullanımı zor olmasın.
 
 This project was built with [Lovable](https://lovable.dev).
 
 ## Build with Lovable
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+Continue developing this project in the [Lovable editor](https://lovable.dev/projects/d8cb6139-680d-45d1-80b0-938289d7219e).
 
 - **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+- **Stay in sync**: every change made in Lovable is committed straight to this repository.
+- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
 ## Development
 
@@ -20,10 +22,3 @@ cd <repository-name>
 npm i
 npm run dev
 ```
-
-## Built with
-
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
