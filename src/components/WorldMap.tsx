@@ -5,6 +5,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { PLACES, type Place } from "@/lib/places";
 import { COUNTRIES, fetchCountrySpots, fetchRoute, haversine, bearing, fmtDur, fmtDist, type Mode, type Route } from "@/lib/geo";
 import { TURKEY_PROVINCES } from "@/lib/turkey-places";
+import { TIER_INFO, tierOf, type Tier } from "@/lib/tier";
 
 type AnyPlace = Place & { id?: string; wiki?: string; province?: string; plate?: string };
 const SPEED: Record<Mode, string> = { car: "🚗 Araba", bike: "🚲 Bisiklet", foot: "🚶 Yürüyüş" };
@@ -14,7 +15,7 @@ const CATS = ["Tümü", "Tarih", "Müze", "Doğa", "Sahil", "Şehir", "Gezi"];
 const HOME = { center: [32, 39] as [number, number], zoom: 1.6 };
 
 function toFC(list: AnyPlace[]): any {
-  return { type: "FeatureCollection", features: list.map((p, i) => ({ type: "Feature", properties: { i }, geometry: { type: "Point", coordinates: [p.lng, p.lat] } })) };
+  return { type: "FeatureCollection", features: list.map((p, i) => ({ type: "Feature", properties: { i, t: tierOf(p) }, geometry: { type: "Point", coordinates: [p.lng, p.lat] } })) };
 }
 
 export default function WorldMap() {
@@ -67,8 +68,9 @@ export default function WorldMap() {
     m.on("load", () => {
       m.addSource("pins", { type: "geojson", data: toFC(pinData.current) });
       m.addLayer({ id: "pins", type: "circle", source: "pins", paint: {
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 4, 8, 8],
-        "circle-color": "#c2410c", "circle-stroke-color": "#ffffff", "circle-stroke-width": 2,
+        "circle-radius": ["*", ["match", ["get", "t"], 1, 1.4, 2, 1, 0.8], ["interpolate", ["linear"], ["zoom"], 1, 4, 8, 8]],
+        "circle-color": ["match", ["get", "t"], 1, TIER_INFO[1].color, 2, TIER_INFO[2].color, TIER_INFO[3].color],
+        "circle-sort-key": ["-", 4, ["get", "t"]], "circle-stroke-color": "#ffffff", "circle-stroke-width": 2,
       } });
       m.on("click", "pins", (e) => { const i = e.features?.[0]?.properties?.["i"]; if (i != null) { const pl = pinData.current[i]; if (pl) go(pl); } });
       m.on("mouseenter", "pins", () => { m.getCanvas().style.cursor = "pointer"; });
@@ -215,15 +217,17 @@ export default function WorldMap() {
 
   const base: AnyPlace[] = country ? spots : PLACES;
   const provinceIndex = TURKEY_PROVINCES.findIndex((p) => p.code === province);
-  const list = base.filter((p) => (country !== "TR" || !province || p.plate === province) &&
+  const [tierF, setTierF] = useState<Tier | 0>(0);
+  const list = base.filter((p) => !tierF || tierOf(p) === tierF).filter((p) => (country !== "TR" || !province || p.plate === province) &&
     (cat === "Tümü" || p.category === cat) &&
-    (p.name + p.country).toLocaleLowerCase("tr").includes(q.toLocaleLowerCase("tr")));
+    (p.name + p.country).toLocaleLowerCase("tr").includes(q.toLocaleLowerCase("tr")))
+    .map((p, i) => ({ p, i, t: tierOf(p) })).sort((a, b) => (Number(a.p.plate ?? 0) - Number(b.p.plate ?? 0)) || a.t - b.t || a.i - b.i).map((x) => x.p);
 
   return (
     <div className="relative h-screen w-full overflow-hidden bg-background">
       <div ref={box} className="h-full w-full" style={{ position: "absolute", inset: 0 }} />
       {welcome && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center p-4">
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/40 p-4 backdrop-blur-md">
           <div className="panel w-[min(440px,100%)] p-6 text-center">
             <h2 className="font-display text-2xl text-foreground md:text-3xl">Hangi ülkenin gezilecek yerlerini görmek istersiniz?</h2>
             <input value={wq} onChange={(e) => setWq(e.target.value)} placeholder="Ülke ara…"
@@ -235,6 +239,15 @@ export default function WorldMap() {
             </ul>
             <button onClick={() => setWelcome(false)} className="mt-4 text-sm text-muted-foreground underline">🌍 Dünyayı serbest keşfet</button>
           </div>
+        </div>
+      )}
+      {!welcome && (
+        <div className="panel absolute bottom-8 right-14 z-10 space-y-1 p-2 text-xs">
+          {([1, 2, 3] as Tier[]).map((t) => (
+            <button key={t} onClick={() => setTierF(tierF === t ? 0 : t)} className={`flex w-full items-center gap-2 rounded px-2 py-1 hover:bg-accent ${tierF === t ? "bg-accent" : ""}`}>
+              <span className="h-3 w-3 rounded-full" style={{ background: TIER_INFO[t].color }} />{TIER_INFO[t].label}
+            </button>
+          ))}
         </div>
       )}
       {!welcome && (
@@ -290,7 +303,7 @@ export default function WorldMap() {
               <button onClick={() => go(p)}
                 className={`w-full rounded-md px-3 py-2.5 text-left transition hover:bg-accent ${active?.name === p.name ? "bg-accent" : ""}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-foreground">{p.name}</span>
+                  <span className="flex items-center gap-2 font-medium text-foreground"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: TIER_INFO[tierOf(p)].color }} title={TIER_INFO[tierOf(p)].label} />{p.name}</span>
                   <span className="text-[10px] uppercase tracking-wider text-primary">{p.category}</span>
                 </div>
                 <div className="text-xs text-muted-foreground">{p.country}</div>
@@ -321,6 +334,7 @@ export default function WorldMap() {
         <div className="panel absolute bottom-4 left-1/2 z-10 w-[min(420px,calc(100%-2rem))] -translate-x-1/2 p-4 md:left-auto md:right-16 md:translate-x-0">
           <div className="text-xs uppercase tracking-wider text-primary">{active.category} · {active.country}</div>
           <div className="font-display text-xl text-foreground">{active.name}</div>
+          <div className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-xs"><span className="h-2 w-2 rounded-full" style={{ background: TIER_INFO[tierOf(active)].color }} />{TIER_INFO[tierOf(active)].label}</div>
           {active.note && <p className="mt-1 text-sm text-muted-foreground">{active.note}</p>}
           {active.wiki && (
             <a className="mt-1 inline-block text-xs text-primary underline" target="_blank" rel="noreferrer"

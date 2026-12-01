@@ -351,6 +351,8 @@ function plateFor(province: string) {
 }
 
 const seenNames = new Set<string>();
+const geoNames = new Set(GEONAMES_ENTRIES.map(([n]) => n.toLocaleLowerCase("tr")));
+const curatedNames = new Set([...entries, ...EXTRA_ENTRIES].map(([n]) => n.toLocaleLowerCase("tr")));
 const catalogueEntries = [...entries, ...EXTRA_ENTRIES, ...GEONAMES_ENTRIES].filter(([name]) => {
   const key = name.toLocaleLowerCase("tr");
   if (seenNames.has(key)) return false;
@@ -362,7 +364,7 @@ export const TURKEY_PLACES: TurkeyPlace[] = catalogueEntries
   .map(([name, province, category, lng, lat, note], index) => {
     const plate = plateFor(province);
     return {
-      id: `tr-catalogue-${index}`,
+      id: !curatedNames.has(name.toLocaleLowerCase("tr")) && geoNames.has(name.toLocaleLowerCase("tr")) ? `tr-g-${index}` : `tr-catalogue-${index}`,
       name,
       country: `Türkiye · ${plate} ${province}`,
       province,
