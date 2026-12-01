@@ -67,10 +67,9 @@ export default function WorldMap() {
     m.on("style.load", () => m.setProjection({ type: "globe" }));
     m.on("load", () => {
       m.addSource("pins", { type: "geojson", data: toFC(pinData.current) });
-      m.addLayer({ id: "pins", type: "circle", source: "pins", paint: {
+      m.addLayer({ id: "pins", type: "circle", source: "pins", layout: { "circle-sort-key": ["-", 4, ["get", "t"]] }, paint: {
         "circle-radius": ["*", ["match", ["get", "t"], 1, 1.4, 2, 1, 0.8], ["interpolate", ["linear"], ["zoom"], 1, 4, 8, 8]],
-        "circle-color": ["match", ["get", "t"], 1, TIER_INFO[1].color, 2, TIER_INFO[2].color, TIER_INFO[3].color],
-        "circle-sort-key": ["-", 4, ["get", "t"]], "circle-stroke-color": "#ffffff", "circle-stroke-width": 2,
+        "circle-color": ["match", ["get", "t"], 1, TIER_INFO[1].color, 2, TIER_INFO[2].color, TIER_INFO[3].color], "circle-stroke-color": "#ffffff", "circle-stroke-width": 2,
       } });
       m.on("click", "pins", (e) => { const i = e.features?.[0]?.properties?.["i"]; if (i != null) { const pl = pinData.current[i]; if (pl) go(pl); } });
       m.on("mouseenter", "pins", () => { m.getCanvas().style.cursor = "pointer"; });
