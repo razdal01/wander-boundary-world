@@ -6,6 +6,7 @@ import { PLACES, type Place } from "@/lib/places";
 import { COUNTRIES, fetchCountrySpots, fetchRoute, haversine, bearing, fmtDur, fmtDist, type Mode, type Route } from "@/lib/geo";
 import { TURKEY_PROVINCES } from "@/lib/turkey-places";
 import { TIER_INFO, tierOf, type Tier } from "@/lib/tier";
+import { PIN_LAYER } from "@/lib/pin-layer";
 
 type AnyPlace = Place & { id?: string; wiki?: string; province?: string; plate?: string };
 const SPEED: Record<Mode, string> = { car: "🚗 Araba", bike: "🚲 Bisiklet", foot: "🚶 Yürüyüş" };
@@ -67,16 +68,13 @@ export default function WorldMap() {
     m.on("style.load", () => m.setProjection({ type: "globe" }));
     m.on("load", () => {
       m.addSource("pins", { type: "geojson", data: toFC(pinData.current) });
-      m.addLayer({ id: "pins", type: "circle", source: "pins", layout: { "circle-sort-key": ["-", 4, ["get", "t"]] }, paint: {
-        "circle-radius": ["*", ["match", ["get", "t"], 1, 1.4, 2, 1, 0.8], ["interpolate", ["linear"], ["zoom"], 1, 4, 8, 8]],
-        "circle-color": ["match", ["get", "t"], 1, TIER_INFO[1].color, 2, TIER_INFO[2].color, TIER_INFO[3].color], "circle-stroke-color": "#ffffff", "circle-stroke-width": 2,
-      } });
+      m.addLayer(PIN_LAYER);
       m.on("click", "pins", (e) => { const i = e.features?.[0]?.properties?.["i"]; if (i != null) { const pl = pinData.current[i]; if (pl) go(pl); } });
       m.on("mouseenter", "pins", () => { m.getCanvas().style.cursor = "pointer"; });
       m.on("mouseleave", "pins", () => { m.getCanvas().style.cursor = ""; });
       if (pinData.current === PLACES) {
-        const p = PLACES[Math.floor(Math.random() * PLACES.length)]!;
-        m.flyTo({ center: [p.lng, p.lat], zoom: 4, pitch: 35, speed: 0.6, essential: true });
+        const p = PLACES[Math.floor(Math.random() * PLACES.length)];
+        if (p) m.flyTo({ center: [p.lng, p.lat], zoom: 4, pitch: 35, speed: 0.6, essential: true });
       }
     });
     const onResize = () => m.resize();

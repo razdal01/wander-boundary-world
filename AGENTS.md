@@ -30,3 +30,4 @@ use the editor.
 <!-- LOVABLE:END -->
 
 - Keep Türkiye's attraction catalogue in a browser-safe data module and return it directly from country discovery; it must not depend on the worldwide service's availability or result cap.
+- Keep the attraction circle layer in a browser-safe configuration module and validate it against MapLibre's style specification; invalid zoom expressions otherwise silently remove all attraction points.
