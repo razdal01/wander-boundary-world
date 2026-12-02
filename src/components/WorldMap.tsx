@@ -7,9 +7,15 @@ import { COUNTRIES, fetchCountrySpots, fetchRoute, haversine, bearing, fmtDur, f
 import { TURKEY_PROVINCES } from "@/lib/turkey-places";
 import { TIER_INFO, tierOf, type Tier } from "@/lib/tier";
 import { PIN_LAYER } from "@/lib/pin-layer";
+import { LANGS, makeT, type Lang, type Key } from "@/lib/i18n";
+import { tripLegs, moveItem } from "@/lib/trip";
+import { useServerFn } from "@tanstack/react-start";
+import { getRecommendations } from "@/lib/recommend.functions";
 
 type AnyPlace = Place & { id?: string; wiki?: string; province?: string; plate?: string };
-const SPEED: Record<Mode, string> = { car: "🚗 Araba", bike: "🚲 Bisiklet", foot: "🚶 Yürüyüş" };
+const SPEED: Record<Mode, Key> = { car: "car", bike: "bike", foot: "foot" };
+const TIER_KEY: Record<Tier, Key> = { 1: "tier1", 2: "tier2", 3: "tier3" };
+const pid = (p: AnyPlace) => p.id ?? p.name;
 
 maplibregl.setWorkerUrl(workerUrl);
 const CATS = ["Tümü", "Tarih", "Müze", "Doğa", "Sahil", "Şehir", "Gezi"];
@@ -47,6 +53,41 @@ export default function WorldMap() {
   const [locating, setLocating] = useState(false);
   const [geoErr, setGeoErr] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(60);
+  const [lang, setLangS] = useState<Lang>("tr");
+  const t = makeT(lang);
+  useEffect(() => { const v = localStorage.getItem("lang"); if (v === "en" || v === "de" || v === "es" || v === "tr") setLangS(v); }, []);
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  function setLang(l: Lang) { setLangS(l); localStorage.setItem("lang", l); }
+  const [trip, setTrip] = useState<AnyPlace[]>([]);
+  const [tripOpen, setTripOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiQ, setAiQ] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiMsg, setAiMsg] = useState<string | null>(null);
+  const [aiRes, setAiRes] = useState<{ p: AnyPlace; reason: string }[]>([]);
+  const recommend = useServerFn(getRecommendations);
+  useEffect(() => {
+    const m = map.current; if (!m || !m.isStyleLoaded()) return;
+    const data: any = { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: trip.map((p) => [p.lng, p.lat]) } };
+    const src = m.getSource("trip") as maplibregl.GeoJSONSource | undefined;
+    if (src) src.setData(data);
+    else { m.addSource("trip", { type: "geojson", data }); m.addLayer({ id: "trip-line", type: "line", source: "trip", paint: { "line-color": "#7c3aed", "line-width": 4, "line-dasharray": [2, 1.5] }, layout: { "line-cap": "round", "line-join": "round" } }); }
+  }, [trip]);
+  function toggleTrip(p: AnyPlace) { setTrip((l) => l.some((x) => pid(x) === pid(p)) ? l.filter((x) => pid(x) !== pid(p)) : [...l, p]); setTripOpen(true); }
+  async function askAi() {
+    if (aiQ.trim().length < 3) return;
+    setAiBusy(true); setAiMsg(null); setAiRes([]);
+    const pool = [...list].sort((a, b) => tierOf(a) - tierOf(b)).slice(0, 200);
+    try {
+      const r = await recommend({ data: { interests: aiQ.trim(), lang, candidates: pool.map((p) => ({ id: pid(p).slice(0, 80), name: p.name.slice(0, 120), category: p.category.slice(0, 30), region: (p.province ?? p.country).slice(0, 80) })) } });
+      if (r.error) setAiMsg(t(r.error === "credits" ? "aiCredits" : "aiErr"));
+      const byId = new Map(pool.map((p) => [pid(p).slice(0, 80), p]));
+      const res = r.items.flatMap((s) => { const p = byId.get(s.id); return p ? [{ p, reason: s.reason }] : []; });
+      setAiRes(res);
+      if (!r.error && !res.length) setAiMsg(t("aiNone"));
+    } catch { setAiMsg(t("aiErr")); }
+    finally { setAiBusy(false); }
+  }
 
   useEffect(() => {
     if (!box.current) return;
@@ -226,71 +267,132 @@ export default function WorldMap() {
       {welcome && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/40 p-4 backdrop-blur-md">
           <div className="panel w-[min(440px,100%)] p-6 text-center">
-            <h2 className="font-display text-2xl text-foreground md:text-3xl">Hangi ülkenin gezilecek yerlerini görmek istersiniz?</h2>
-            <input value={wq} onChange={(e) => setWq(e.target.value)} placeholder="Ülke ara…"
+            <h2 className="font-display text-2xl text-foreground md:text-3xl">{t("welcomeQ")}</h2>
+            <input value={wq} onChange={(e) => setWq(e.target.value)} placeholder={t("searchCountry")}
               className="mt-4 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
             <ul className="mt-2 max-h-56 overflow-y-auto text-left">
               {COUNTRIES.filter((c) => !wq || c.name.toLocaleLowerCase("tr").includes(wq.toLocaleLowerCase("tr"))).map((c) => (
                 <li key={c.code}><button onClick={() => pickCountry(c.code)} className="w-full rounded px-3 py-1.5 text-sm hover:bg-accent">{c.name}</button></li>
               ))}
             </ul>
-            <button onClick={() => setWelcome(false)} className="mt-4 text-sm text-muted-foreground underline">🌍 Dünyayı serbest keşfet</button>
+            <button onClick={() => setWelcome(false)} className="mt-4 text-sm text-muted-foreground underline">{t("exploreWorld")}</button>
           </div>
         </div>
       )}
       {!welcome && (
         <div className="panel absolute bottom-8 right-14 z-10 space-y-1 p-2 text-xs">
-          {([1, 2, 3] as Tier[]).map((t) => (
-            <button key={t} onClick={() => setTierF(tierF === t ? 0 : t)} className={`flex w-full items-center gap-2 rounded px-2 py-1 hover:bg-accent ${tierF === t ? "bg-accent" : ""}`}>
-              <span className="h-3 w-3 rounded-full" style={{ background: TIER_INFO[t].color }} />{TIER_INFO[t].label}
+          {([1, 2, 3] as Tier[]).map((tt) => (
+            <button key={tt} onClick={() => setTierF(tierF === tt ? 0 : tt)} className={`flex w-full items-center gap-2 rounded px-2 py-1 hover:bg-accent ${tierF === tt ? "bg-accent" : ""}`}>
+              <span className="h-3 w-3 rounded-full" style={{ background: TIER_INFO[tt].color }} />{t(TIER_KEY[tt])}
             </button>
           ))}
         </div>
       )}
       {!welcome && (
         <button onClick={() => setWelcome(true)} className="panel absolute left-1/2 top-4 z-20 hidden -translate-x-1/2 px-4 py-2 text-sm md:block">
-          {country ? `${COUNTRIES.find((x) => x.code === country)?.name}${spots.length ? ` · ${spots.length} gezi noktası` : ""}` : "🌍 Dünya"} · <span className="text-primary">Değiştir ▾</span>
+          {country ? `${COUNTRIES.find((x) => x.code === country)?.name}${spots.length ? ` · ${spots.length} ${t("spots")}` : ""}` : t("world")} · <span className="text-primary">{t("change")}</span>
         </button>
       )}
+      <div className="absolute right-4 top-4 z-40 flex items-center gap-1">
+        {!welcome && <button onClick={() => { setAiOpen(!aiOpen); setTripOpen(false); }} className="panel px-3 py-1.5 text-xs font-medium">{t("ai")}</button>}
+        {!welcome && <button onClick={() => { setTripOpen(!tripOpen); setAiOpen(false); }} className="panel px-3 py-1.5 text-xs font-medium">🗺️ {t("trip")} · {trip.length}</button>}
+        <div className="panel flex p-0.5" role="group" aria-label="Language">
+          {LANGS.map((l) => (
+            <button key={l.code} onClick={() => setLang(l.code)} aria-pressed={lang === l.code}
+              className={`rounded px-2 py-1 text-xs font-semibold ${lang === l.code ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"}`}>{l.label}</button>
+          ))}
+        </div>
+      </div>
+      {tripOpen && !welcome && (() => {
+        const { legs, total } = tripLegs(trip);
+        return (
+          <div className="panel absolute right-4 top-16 z-30 flex max-h-[60vh] w-[min(320px,calc(100%-2rem))] flex-col p-4">
+            <div className="font-display text-lg text-foreground">{t("trip")}</div>
+            {trip.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">{t("tripEmpty")}</p> : (
+              <>
+                <ol className="mt-2 flex-1 space-y-1 overflow-y-auto text-sm">
+                  {trip.map((p, i) => (
+                    <li key={pid(p)}>
+                      {i > 0 && <div className="pl-7 text-[11px] text-muted-foreground">↓ {fmtDist((legs[i - 1] ?? 0) * 1000)} · {t("straight")}</div>}
+                      <div className="flex items-center gap-1">
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] text-primary-foreground">{i + 1}</span>
+                        <button onClick={() => go(p)} className="min-w-0 flex-1 truncate text-left text-foreground hover:underline">{p.name}</button>
+                        <button aria-label={t("up")} title={t("up")} disabled={i === 0} onClick={() => setTrip((l) => moveItem(l, i, i - 1))} className="rounded px-1 hover:bg-accent disabled:opacity-30">↑</button>
+                        <button aria-label={t("down")} title={t("down")} disabled={i === trip.length - 1} onClick={() => setTrip((l) => moveItem(l, i, i + 1))} className="rounded px-1 hover:bg-accent disabled:opacity-30">↓</button>
+                        <button aria-label={t("remove")} title={t("remove")} onClick={() => setTrip((l) => l.filter((_, j) => j !== i))} className="rounded px-1 text-destructive hover:bg-accent">✕</button>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+                <div className="mt-3 flex items-center justify-between border-t border-border pt-2 text-sm">
+                  <span className="text-muted-foreground">{t("total")} · {trip.length} {t("stops")}</span>
+                  <span className="font-semibold text-foreground">{fmtDist(total * 1000)}</span>
+                </div>
+                <button onClick={() => setTrip([])} className="mt-2 text-xs text-muted-foreground underline">{t("clearTrip")}</button>
+              </>
+            )}
+          </div>
+        );
+      })()}
+      {aiOpen && !welcome && (
+        <div className="panel absolute right-4 top-16 z-30 flex max-h-[70vh] w-[min(340px,calc(100%-2rem))] flex-col p-4">
+          <div className="font-display text-lg text-foreground">{t("aiTitle")}</div>
+          <p className="text-xs text-muted-foreground">{t("aiScope")}</p>
+          <textarea value={aiQ} onChange={(e) => setAiQ(e.target.value)} maxLength={500} rows={3} placeholder={t("aiHint")} aria-label={t("aiTitle")}
+            className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
+          <button onClick={askAi} disabled={aiBusy || aiQ.trim().length < 3}
+            className="mt-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60">{aiBusy ? t("aiThinking") : t("aiAsk")}</button>
+          {aiMsg && <p className="mt-2 text-xs text-destructive">{aiMsg}</p>}
+          <ul className="mt-2 flex-1 space-y-2 overflow-y-auto">
+            {aiRes.map(({ p, reason }) => (
+              <li key={pid(p)} className="rounded-md border border-border p-2">
+                <button onClick={() => go(p)} className="text-left text-sm font-medium text-foreground hover:underline">{p.name}</button>
+                <p className="text-xs text-muted-foreground">{reason}</p>
+                <button onClick={() => toggleTrip(p)} className="mt-1 text-xs text-primary underline">{trip.some((x) => pid(x) === pid(p)) ? t("inTrip") : t("addTrip")}</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <button onClick={() => setOpen(!open)} className="panel absolute left-4 top-4 z-20 px-4 py-2 font-display text-sm md:hidden">
-        {open ? "Haritayı göster" : "Yerler"}
+        {open ? t("showMap") : t("places")}
       </button>
       <aside className={`panel absolute left-4 top-16 bottom-4 z-10 flex w-[min(340px,calc(100%-2rem))] flex-col md:top-4 ${open ? "" : "hidden md:flex"}`}>
         <div className="border-b border-border p-5">
-          <h1 className="font-display text-2xl text-foreground">Küre Rehberi</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Bir yere tıkla, harita oraya uçsun.</p>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Yer ara…"
+          <h1 className="font-display text-2xl text-foreground">{t("title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("searchPlace")}
             className="mt-4 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
           <select value={country} onChange={(e) => pickCountry(e.target.value)}
             className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-            <option value="">⭐ Öne çıkanlar (dünya)</option>
+            <option value="">{t("featured")}</option>
             {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
           </select>
           {country === "TR" && !loadingC && (
             <div className="mt-3 rounded-md border border-border bg-secondary/50 p-2">
-              <label htmlFor="turkey-province" className="text-xs font-medium text-muted-foreground">İl il keşfet · 01–81</label>
+              <label htmlFor="turkey-province" className="text-xs font-medium text-muted-foreground">{t("provinceLabel")}</label>
               <select id="turkey-province" value={province} onChange={(e) => pickProvince(e.target.value)}
                 className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                <option value="">Tüm iller · {spots.length} yer</option>
+                <option value="">{t("allProvinces")} · {spots.length} {t("place")}</option>
                 {TURKEY_PROVINCES.map((p) => (
-                  <option key={p.code} value={p.code}>{p.code} {p.name} · {spots.filter((s) => s.plate === p.code).length} yer</option>
+                  <option key={p.code} value={p.code}>{p.code} {p.name} · {spots.filter((s) => s.plate === p.code).length} {t("place")}</option>
                 ))}
               </select>
               <div className="mt-2 flex gap-2">
                 <button onClick={() => stepProvince(-1)} disabled={provinceIndex <= 0}
-                  className="flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-xs hover:bg-accent disabled:opacity-40">← Önceki il</button>
+                  className="flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-xs hover:bg-accent disabled:opacity-40">{t("prevProv")}</button>
                 <button onClick={() => stepProvince(1)} disabled={provinceIndex < 0 || provinceIndex === 80}
-                  className="flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-xs hover:bg-accent disabled:opacity-40">Sonraki il →</button>
+                  className="flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-xs hover:bg-accent disabled:opacity-40">{t("nextProv")}</button>
               </div>
             </div>
           )}
-          {loadingC && <p className="mt-2 text-xs text-muted-foreground">Gezi noktaları yükleniyor… (büyük ülkelerde 10-30 sn sürebilir)</p>}
+          {loadingC && <p className="mt-2 text-xs text-muted-foreground">{t("loading")}</p>}
           {cErr && <p className="mt-2 text-xs text-destructive">{cErr}</p>}
-          {country && !loadingC && spots.length > 0 && <p className="mt-2 text-xs text-muted-foreground">{spots.length} gezi noktası bulundu</p>}
+          {country && !loadingC && spots.length > 0 && <p className="mt-2 text-xs text-muted-foreground">{spots.length} {t("found")}</p>}
           <div className="mt-3 flex flex-wrap gap-1.5">
             {CATS.map((c) => (
               <button key={c} onClick={() => setCat(c)}
-                className={`rounded-full px-3 py-1 text-xs transition ${cat === c ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-accent"}`}>{c}</button>
+                className={`rounded-full px-3 py-1 text-xs transition ${cat === c ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-accent"}`}>{t(`cat.${c}` as Key)}</button>
             ))}
           </div>
         </div>
@@ -300,19 +402,19 @@ export default function WorldMap() {
               <button onClick={() => go(p)}
                 className={`w-full rounded-md px-3 py-2.5 text-left transition hover:bg-accent ${active?.name === p.name ? "bg-accent" : ""}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-2 font-medium text-foreground"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: TIER_INFO[tierOf(p)].color }} title={TIER_INFO[tierOf(p)].label} />{p.name}</span>
-                  <span className="text-[10px] uppercase tracking-wider text-primary">{p.category}</span>
+                  <span className="flex items-center gap-2 font-medium text-foreground"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: TIER_INFO[tierOf(p)].color }} title={t(TIER_KEY[tierOf(p)])} />{p.name}</span>
+                  <span className="text-[10px] uppercase tracking-wider text-primary">{t(`cat.${p.category}` as Key) ?? p.category}</span>
                 </div>
                 <div className="text-xs text-muted-foreground">{p.country}</div>
               </button>
             </li>
           ))}
-          {list.length === 0 && <li className="p-4 text-sm text-muted-foreground">Sonuç yok.</li>}
+          {list.length === 0 && <li className="p-4 text-sm text-muted-foreground">{t("none")}</li>}
           {list.length > visibleCount && (
             <li className="p-2">
               <button onClick={() => setVisibleCount((count) => count + 60)}
                 className="w-full rounded-md border border-border bg-secondary px-3 py-2 text-sm text-secondary-foreground hover:bg-accent">
-                Daha fazla göster · {list.length - visibleCount} yer kaldı
+                {t("more")} · {list.length - visibleCount} {t("left")}
               </button>
             </li>
           )}
@@ -321,36 +423,41 @@ export default function WorldMap() {
           <button onClick={whereAmI} disabled={locating}
             className="mb-2 flex w-full items-center justify-center gap-2 rounded-md border border-border bg-secondary px-4 py-2 text-sm font-medium text-secondary-foreground transition hover:bg-accent disabled:opacity-60">
             <span aria-hidden>📍</span>
-            {locating ? "Konum alınıyor…" : "Konumuma git"}
+            {locating ? t("locating") : t("myLoc")}
           </button>
           {geoErr && <p className="mb-2 text-xs text-destructive">{geoErr}</p>}
-          <button onClick={reset} className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">🌍 Dünyaya dön</button>
+          <button onClick={reset} className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">{t("backWorld")}</button>
         </div>
       </aside>
       {active && (
         <div className="panel absolute bottom-4 left-1/2 z-10 w-[min(420px,calc(100%-2rem))] -translate-x-1/2 p-4 md:left-auto md:right-16 md:translate-x-0">
           <div className="text-xs uppercase tracking-wider text-primary">{active.category} · {active.country}</div>
           <div className="font-display text-xl text-foreground">{active.name}</div>
-          <div className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-xs"><span className="h-2 w-2 rounded-full" style={{ background: TIER_INFO[tierOf(active)].color }} />{TIER_INFO[tierOf(active)].label}</div>
+          <div className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-xs"><span className="h-2 w-2 rounded-full" style={{ background: TIER_INFO[tierOf(active)].color }} />{t(TIER_KEY[tierOf(active)])}</div>
           {active.note && <p className="mt-1 text-sm text-muted-foreground">{active.note}</p>}
           {active.wiki && (
             <a className="mt-1 inline-block text-xs text-primary underline" target="_blank" rel="noreferrer"
-              href={`https://${active.wiki.split(":")[0]}.wikipedia.org/wiki/${encodeURIComponent(active.wiki.split(":").slice(1).join(":"))}`}>Vikipedi'de oku ↗</a>
+              href={`https://${active.wiki.split(":")[0]}.wikipedia.org/wiki/${encodeURIComponent(active.wiki.split(":").slice(1).join(":"))}`}>{t("wiki")}</a>
+          )}
+          {active.category !== "Konum" && (
+            <button onClick={() => toggleTrip(active)} className="mt-2 w-full rounded-md border border-primary px-3 py-1.5 text-sm font-medium text-primary hover:bg-accent">
+              {trip.some((x) => pid(x) === pid(active)) ? t("inTrip") : t("addTrip")}
+            </button>
           )}
           {active.category !== "Konum" && (
             <div className="mt-3">
               <div className="flex gap-1.5">
                 {(Object.keys(SPEED) as Mode[]).map((md) => (
                   <button key={md} onClick={() => { setMode(md); if (route) routeTo(active, md); }}
-                    className={`flex-1 rounded-md px-2 py-1 text-xs ${mode === md ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-accent"}`}>{SPEED[md]}</button>
+                    className={`flex-1 rounded-md px-2 py-1 text-xs ${mode === md ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-accent"}`}>{t(SPEED[md])}</button>
                 ))}
               </div>
               <div className="mt-2 flex gap-2">
                 <button onClick={() => routeTo(active)} disabled={routing}
                   className="flex-1 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60">
-                  {routing ? "Yol hesaplanıyor…" : "🧭 Konumumdan yol çiz"}
+                  {routing ? t("routing") : t("routeMe")}
                 </button>
-                {route && <button onClick={clearRoute} className="rounded-md border border-border px-3 text-sm">Temizle</button>}
+                {route && <button onClick={clearRoute} className="rounded-md border border-border px-3 text-sm">{t("clear")}</button>}
               </div>
               {geoErr && <p className="mt-2 text-xs text-destructive">{geoErr}</p>}
             </div>
