@@ -31,3 +31,5 @@ use the editor.
 
 - Keep Türkiye's attraction catalogue in a browser-safe data module and return it directly from country discovery; it must not depend on the worldwide service's availability or result cap.
 - Keep the attraction circle layer in a browser-safe configuration module and validate it against MapLibre's style specification; invalid zoom expressions otherwise silently remove all attraction points.
+- UI strings live in `src/lib/i18n.ts` (tr/en/de/es, Turkish is the key source); a test checks every language has every key so no label renders blank.
+- AI place suggestions run in `recommend.server.ts` behind a server function and only pick ids from candidates the client sends, so the model can't invent places that aren't on the map.
