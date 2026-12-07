@@ -76,25 +76,25 @@
 
 :root {
   --radius: 0.625rem;
-  --background: oklch(0.97 0.012 85);
-  --foreground: oklch(0.22 0.03 60);
+  --background: oklch(0.2 0.035 245);
+  --foreground: oklch(0.96 0.01 220);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.129 0.042 264.695);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.55 0.13 45);
-  --primary-foreground: oklch(0.98 0.01 85);
-  --secondary: oklch(0.93 0.02 80);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.92 0.04 70);
-  --accent-foreground: oklch(0.208 0.042 265.755);
-  --destructive: oklch(0.577 0.245 27.325);
+  --primary: oklch(0.74 0.13 190);
+  --primary-foreground: oklch(0.18 0.03 245);
+  --secondary: oklch(0.28 0.04 240);
+  --secondary-foreground: oklch(0.94 0.01 220);
+  --muted: oklch(0.28 0.04 240);
+  --muted-foreground: oklch(0.72 0.03 230);
+  --accent: oklch(0.33 0.06 210);
+  --accent-foreground: oklch(0.96 0.01 220);
+  --destructive: oklch(0.68 0.2 25);
   --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.55 0.13 45);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.74 0.13 190);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -170,3 +170,6 @@ body { font-family: var(--font-sans); }
   100% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 0%, transparent); }
 }
 .place-pin-sm { width: 12px; height: 12px; border-width: 2px; }
+.panel { background: color-mix(in oklab, var(--background) 82%, transparent); box-shadow: 0 18px 50px -18px oklch(0 0 0 / 70%), inset 0 1px 0 oklch(1 0 0 / 6%); }
+.tr-flag { display: inline-block; width: 18px; height: 12px; border-radius: 2px; background: #e30a17; position: relative; }
+.tr-flag::after { content: "☾★"; position: absolute; inset: 0; color: #fff; font-size: 8px; line-height: 12px; text-align: center; letter-spacing: -2px; }

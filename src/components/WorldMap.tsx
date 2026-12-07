@@ -2,15 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { PLACES, type Place } from "@/lib/places";
-import { COUNTRIES, fetchCountrySpots, fetchRoute, haversine, bearing, fmtDur, fmtDist, type Mode, type Route } from "@/lib/geo";
+import { type Place } from "@/lib/places";
+import { fetchCountrySpots, fetchRoute, haversine, bearing, fmtDur, fmtDist, type Mode, type Route } from "@/lib/geo";
 import { TURKEY_PROVINCES } from "@/lib/turkey-places";
 import { TIER_INFO, tierOf, type Tier } from "@/lib/tier";
 import { PIN_LAYER } from "@/lib/pin-layer";
 import { LANGS, makeT, type Lang, type Key } from "@/lib/i18n";
 import { tripLegs, moveItem } from "@/lib/trip";
-import { useServerFn } from "@tanstack/react-start";
-import { getRecommendations } from "@/lib/recommend.functions";
 
 type AnyPlace = Place & { id?: string; wiki?: string; province?: string; plate?: string };
 const SPEED: Record<Mode, Key> = { car: "car", bike: "bike", foot: "foot" };
@@ -19,7 +17,8 @@ const pid = (p: AnyPlace) => p.id ?? p.name;
 
 maplibregl.setWorkerUrl(workerUrl);
 const CATS = ["Tümü", "Tarih", "Müze", "Doğa", "Sahil", "Şehir", "Gezi"];
-const HOME = { center: [32, 39] as [number, number], zoom: 1.6 };
+const HOME = { center: [35.2, 39] as [number, number], zoom: 5.2 };
+const TR_BOUNDS: [[number, number], [number, number]] = [[25.6, 35.8], [44.8, 42.1]];
 
 function toFC(list: AnyPlace[]): any {
   return { type: "FeatureCollection", features: list.map((p, i) => ({ type: "Feature", properties: { i, t: tierOf(p) }, geometry: { type: "Point", coordinates: [p.lng, p.lat] } })) };
@@ -34,12 +33,10 @@ export default function WorldMap() {
   const [active, setActive] = useState<AnyPlace | null>(null);
   const [country, setCountry] = useState("");
   const [province, setProvince] = useState("");
-  const [welcome, setWelcome] = useState(true);
-  const [wq, setWq] = useState("");
   const [spots, setSpots] = useState<AnyPlace[]>([]);
   const [loadingC, setLoadingC] = useState(false);
   const [cErr, setCErr] = useState<string | null>(null);
-  const pinData = useRef<AnyPlace[]>(PLACES);
+  const pinData = useRef<AnyPlace[]>([]);
   function setPins(list: AnyPlace[]) {
     pinData.current = list;
     (map.current?.getSource("pins") as maplibregl.GeoJSONSource | undefined)?.setData(toFC(list));
@@ -55,17 +52,11 @@ export default function WorldMap() {
   const [visibleCount, setVisibleCount] = useState(60);
   const [lang, setLangS] = useState<Lang>("tr");
   const t = makeT(lang);
-  useEffect(() => { const v = localStorage.getItem("lang"); if (v === "en" || v === "de" || v === "es" || v === "tr") setLangS(v); }, []);
+  useEffect(() => { const v = localStorage.getItem("lang"); if (v === "en" || v === "tr") setLangS(v); }, []);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   function setLang(l: Lang) { setLangS(l); localStorage.setItem("lang", l); }
   const [trip, setTrip] = useState<AnyPlace[]>([]);
   const [tripOpen, setTripOpen] = useState(false);
-  const [aiOpen, setAiOpen] = useState(false);
-  const [aiQ, setAiQ] = useState("");
-  const [aiBusy, setAiBusy] = useState(false);
-  const [aiMsg, setAiMsg] = useState<string | null>(null);
-  const [aiRes, setAiRes] = useState<{ p: AnyPlace; reason: string }[]>([]);
-  const recommend = useServerFn(getRecommendations);
   useEffect(() => {
     const m = map.current; if (!m || !m.isStyleLoaded()) return;
     const data: any = { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: trip.map((p) => [p.lng, p.lat]) } };
@@ -74,27 +65,12 @@ export default function WorldMap() {
     else { m.addSource("trip", { type: "geojson", data }); m.addLayer({ id: "trip-line", type: "line", source: "trip", paint: { "line-color": "#7c3aed", "line-width": 4, "line-dasharray": [2, 1.5] }, layout: { "line-cap": "round", "line-join": "round" } }); }
   }, [trip]);
   function toggleTrip(p: AnyPlace) { setTrip((l) => l.some((x) => pid(x) === pid(p)) ? l.filter((x) => pid(x) !== pid(p)) : [...l, p]); setTripOpen(true); }
-  async function askAi() {
-    if (aiQ.trim().length < 3) return;
-    setAiBusy(true); setAiMsg(null); setAiRes([]);
-    const pool = [...list].sort((a, b) => tierOf(a) - tierOf(b)).slice(0, 200);
-    try {
-      const r = await recommend({ data: { interests: aiQ.trim(), lang, candidates: pool.map((p) => ({ id: pid(p).slice(0, 80), name: p.name.slice(0, 120), category: p.category.slice(0, 30), region: (p.province ?? p.country).slice(0, 80) })) } });
-      if (r.error) setAiMsg(t(r.error === "credits" ? "aiCredits" : "aiErr"));
-      const byId = new Map(pool.map((p) => [pid(p).slice(0, 80), p]));
-      const res = r.items.flatMap((s) => { const p = byId.get(s.id); return p ? [{ p, reason: s.reason }] : []; });
-      setAiRes(res);
-      if (!r.error && !res.length) setAiMsg(t("aiNone"));
-    } catch { setAiMsg(t("aiErr")); }
-    finally { setAiBusy(false); }
-  }
-
   useEffect(() => {
     if (!box.current) return;
     const m = new maplibregl.Map({
       container: box.current,
       style: "https://tiles.openfreemap.org/styles/liberty",
-      center: HOME.center, zoom: HOME.zoom, maxPitch: 75,
+      center: HOME.center, zoom: HOME.zoom, maxPitch: 75, maxBounds: [[10, 25], [60, 52]],
       fadeDuration: 0, maxTileCacheSize: 400, attributionControl: { compact: true },
     });
     map.current = m;
@@ -113,10 +89,7 @@ export default function WorldMap() {
       m.on("click", "pins", (e) => { const i = e.features?.[0]?.properties?.["i"]; if (i != null) { const pl = pinData.current[i]; if (pl) go(pl); } });
       m.on("mouseenter", "pins", () => { m.getCanvas().style.cursor = "pointer"; });
       m.on("mouseleave", "pins", () => { m.getCanvas().style.cursor = ""; });
-      if (pinData.current === PLACES) {
-        const p = PLACES[Math.floor(Math.random() * PLACES.length)];
-        if (p) m.flyTo({ center: [p.lng, p.lat], zoom: 4, pitch: 35, speed: 0.6, essential: true });
-      }
+      pickCountry("TR");
     });
     const onResize = () => m.resize();
     window.addEventListener("resize", onResize);
@@ -124,21 +97,17 @@ export default function WorldMap() {
   }, []);
 
   async function pickCountry(code: string) {
-    setWelcome(false);
     setCountry(code); setCErr(null); setSpots([]);
-    setProvince(code === "TR" ? "01" : "");
-    if (!code) { setPins(PLACES); return; }
+    setProvince("");
     setLoadingC(true);
     try {
       const list = await fetchCountrySpots(code);
       setSpots(list);
       if (!list.length) setCErr("Bu ülke için kayıtlı gezi noktası bulunamadı.");
       const m = map.current; if (!m) return;
-      const visible = code === "TR" ? list.filter((p) => p.plate === "01") : list;
-      const b = new maplibregl.LngLatBounds();
+      const visible = list;
       setPins(visible);
-      visible.forEach((p) => b.extend([p.lng, p.lat]));
-      if (visible.length) m.fitBounds(b, { padding: 80, maxZoom: code === "TR" ? 11 : 9, pitch: 30 });
+      m.fitBounds(TR_BOUNDS, { padding: { top: 60, bottom: 60, left: window.innerWidth >= 768 ? 380 : 20, right: 40 }, pitch: 20 });
     } catch (e: any) { setCErr(e.message || "Yerler alınamadı, tekrar dene."); }
     finally { setLoadingC(false); }
   }
@@ -203,7 +172,8 @@ export default function WorldMap() {
   }
   function reset() {
     setActive(null);
-    map.current?.flyTo({ center: HOME.center, zoom: HOME.zoom, pitch: 0, bearing: 0 });
+    if (province) pickProvince("");
+    map.current?.fitBounds(TR_BOUNDS, { padding: { top: 60, bottom: 60, left: window.innerWidth >= 768 ? 380 : 20, right: 40 }, pitch: 20, bearing: 0 });
   }
 
   function showUser(lng: number, lat: number) {
@@ -253,7 +223,7 @@ export default function WorldMap() {
     );
   }
 
-  const base: AnyPlace[] = country ? spots : PLACES;
+  const base: AnyPlace[] = spots;
   const provinceIndex = TURKEY_PROVINCES.findIndex((p) => p.code === province);
   const [tierF, setTierF] = useState<Tier | 0>(0);
   const list = base.filter((p) => !tierF || tierOf(p) === tierF).filter((p) => (country !== "TR" || !province || p.plate === province) &&
@@ -264,22 +234,7 @@ export default function WorldMap() {
   return (
     <div className="relative h-screen w-full overflow-hidden bg-background">
       <div ref={box} className="h-full w-full" style={{ position: "absolute", inset: 0 }} />
-      {welcome && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/40 p-4 backdrop-blur-md">
-          <div className="panel w-[min(440px,100%)] p-6 text-center">
-            <h2 className="font-display text-2xl text-foreground md:text-3xl">{t("welcomeQ")}</h2>
-            <input value={wq} onChange={(e) => setWq(e.target.value)} placeholder={t("searchCountry")}
-              className="mt-4 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
-            <ul className="mt-2 max-h-56 overflow-y-auto text-left">
-              {COUNTRIES.filter((c) => !wq || c.name.toLocaleLowerCase("tr").includes(wq.toLocaleLowerCase("tr"))).map((c) => (
-                <li key={c.code}><button onClick={() => pickCountry(c.code)} className="w-full rounded px-3 py-1.5 text-sm hover:bg-accent">{c.name}</button></li>
-              ))}
-            </ul>
-            <button onClick={() => setWelcome(false)} className="mt-4 text-sm text-muted-foreground underline">{t("exploreWorld")}</button>
-          </div>
-        </div>
-      )}
-      {!welcome && (
+      {(
         <div className="panel absolute bottom-8 right-14 z-10 space-y-1 p-2 text-xs">
           {([1, 2, 3] as Tier[]).map((tt) => (
             <button key={tt} onClick={() => setTierF(tierF === tt ? 0 : tt)} className={`flex w-full items-center gap-2 rounded px-2 py-1 hover:bg-accent ${tierF === tt ? "bg-accent" : ""}`}>
@@ -288,14 +243,13 @@ export default function WorldMap() {
           ))}
         </div>
       )}
-      {!welcome && (
-        <button onClick={() => setWelcome(true)} className="panel absolute left-1/2 top-4 z-20 hidden -translate-x-1/2 px-4 py-2 text-sm md:block">
-          {country ? `${COUNTRIES.find((x) => x.code === country)?.name}${spots.length ? ` · ${spots.length} ${t("spots")}` : ""}` : t("world")} · <span className="text-primary">{t("change")}</span>
-        </button>
-      )}
+      <div className="panel absolute left-1/2 top-4 z-20 hidden -translate-x-1/2 items-center gap-2 px-4 py-2 text-sm md:flex">
+        <span className="tr-flag" aria-hidden />
+        <span className="font-semibold text-foreground">{province ? `${province} · ${TURKEY_PROVINCES[provinceIndex]?.name}` : t("allProvinces")}</span>
+        <span className="text-muted-foreground">· {list.length} {t("place")}</span>
+      </div>
       <div className="absolute right-4 top-4 z-40 flex items-center gap-1">
-        {!welcome && <button onClick={() => { setAiOpen(!aiOpen); setTripOpen(false); }} className="panel px-3 py-1.5 text-xs font-medium">{t("ai")}</button>}
-        {!welcome && <button onClick={() => { setTripOpen(!tripOpen); setAiOpen(false); }} className="panel px-3 py-1.5 text-xs font-medium">🗺️ {t("trip")} · {trip.length}</button>}
+        {<button onClick={() => setTripOpen(!tripOpen)} className="panel px-3 py-1.5 text-xs font-medium">🗺️ {t("trip")} · {trip.length}</button>}
         <div className="panel flex p-0.5" role="group" aria-label="Language">
           {LANGS.map((l) => (
             <button key={l.code} onClick={() => setLang(l.code)} aria-pressed={lang === l.code}
@@ -303,7 +257,7 @@ export default function WorldMap() {
           ))}
         </div>
       </div>
-      {tripOpen && !welcome && (() => {
+      {tripOpen && (() => {
         const { legs, total } = tripLegs(trip);
         return (
           <div className="panel absolute right-4 top-16 z-30 flex max-h-[60vh] w-[min(320px,calc(100%-2rem))] flex-col p-4">
@@ -334,26 +288,6 @@ export default function WorldMap() {
           </div>
         );
       })()}
-      {aiOpen && !welcome && (
-        <div className="panel absolute right-4 top-16 z-30 flex max-h-[70vh] w-[min(340px,calc(100%-2rem))] flex-col p-4">
-          <div className="font-display text-lg text-foreground">{t("aiTitle")}</div>
-          <p className="text-xs text-muted-foreground">{t("aiScope")}</p>
-          <textarea value={aiQ} onChange={(e) => setAiQ(e.target.value)} maxLength={500} rows={3} placeholder={t("aiHint")} aria-label={t("aiTitle")}
-            className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
-          <button onClick={askAi} disabled={aiBusy || aiQ.trim().length < 3}
-            className="mt-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60">{aiBusy ? t("aiThinking") : t("aiAsk")}</button>
-          {aiMsg && <p className="mt-2 text-xs text-destructive">{aiMsg}</p>}
-          <ul className="mt-2 flex-1 space-y-2 overflow-y-auto">
-            {aiRes.map(({ p, reason }) => (
-              <li key={pid(p)} className="rounded-md border border-border p-2">
-                <button onClick={() => go(p)} className="text-left text-sm font-medium text-foreground hover:underline">{p.name}</button>
-                <p className="text-xs text-muted-foreground">{reason}</p>
-                <button onClick={() => toggleTrip(p)} className="mt-1 text-xs text-primary underline">{trip.some((x) => pid(x) === pid(p)) ? t("inTrip") : t("addTrip")}</button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
       <button onClick={() => setOpen(!open)} className="panel absolute left-4 top-4 z-20 px-4 py-2 font-display text-sm md:hidden">
         {open ? t("showMap") : t("places")}
       </button>
@@ -361,13 +295,16 @@ export default function WorldMap() {
         <div className="border-b border-border p-5">
           <h1 className="font-display text-2xl text-foreground">{t("title")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            {([1, 2, 3] as Tier[]).map((tt) => (
+              <div key={tt} className="rounded-md border border-border bg-secondary/40 px-1 py-1.5">
+                <div className="text-base font-semibold text-foreground">{list.filter((p) => tierOf(p) === tt).length}</div>
+                <div className="flex items-center justify-center gap-1 text-[10px] text-muted-foreground"><span className="h-2 w-2 rounded-full" style={{ background: TIER_INFO[tt].color }} />{t(TIER_KEY[tt])}</div>
+              </div>
+            ))}
+          </div>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("searchPlace")}
             className="mt-4 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
-          <select value={country} onChange={(e) => pickCountry(e.target.value)}
-            className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-            <option value="">{t("featured")}</option>
-            {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-          </select>
           {country === "TR" && !loadingC && (
             <div className="mt-3 rounded-md border border-border bg-secondary/50 p-2">
               <label htmlFor="turkey-province" className="text-xs font-medium text-muted-foreground">{t("provinceLabel")}</label>
@@ -388,7 +325,6 @@ export default function WorldMap() {
           )}
           {loadingC && <p className="mt-2 text-xs text-muted-foreground">{t("loading")}</p>}
           {cErr && <p className="mt-2 text-xs text-destructive">{cErr}</p>}
-          {country && !loadingC && spots.length > 0 && <p className="mt-2 text-xs text-muted-foreground">{spots.length} {t("found")}</p>}
           <div className="mt-3 flex flex-wrap gap-1.5">
             {CATS.map((c) => (
               <button key={c} onClick={() => setCat(c)}
