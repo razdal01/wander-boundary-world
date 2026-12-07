@@ -26,8 +26,13 @@ jobs:
 
       - name: Prepare static SPA entry points
         run: |
-          cp dist/client/_shell.html dist/client/index.html
-          cp dist/client/_shell.html dist/client/404.html
+          # Output folder differs by environment (dist/client locally, .output/public on CI).
+          OUT=$(dirname "$(find dist .output -name _shell.html -not -path '*/server/*' 2>/dev/null | head -1)")
+          echo "Static output: $OUT"
+          test -f "$OUT/_shell.html"
+          rm -rf site && cp -r "$OUT" site
+          cp site/_shell.html site/index.html
+          cp site/_shell.html site/404.html
 
       - name: Setup Pages
         uses: actions/configure-pages@v4
@@ -35,7 +40,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: 'dist/client'
+          path: 'site'
 
       - name: Deploy to GitHub Pages
         uses: actions/deploy-pages@v4
