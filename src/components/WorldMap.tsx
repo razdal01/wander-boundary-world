@@ -17,7 +17,7 @@ const pid = (p: AnyPlace) => p.id ?? p.name;
 
 maplibregl.setWorkerUrl(workerUrl);
 const CATS = ["Tümü", "Tarih", "Müze", "Doğa", "Sahil", "Şehir", "Gezi"];
-const HOME = { center: [35.2, 39] as [number, number], zoom: 5.2 };
+const HOME = { center: [35.2, 39] as [number, number], zoom: 4.6 };
 const TR_BOUNDS: [[number, number], [number, number]] = [[25.6, 35.8], [44.8, 42.1]];
 
 function toFC(list: AnyPlace[]): any {
@@ -70,7 +70,7 @@ export default function WorldMap() {
     const m = new maplibregl.Map({
       container: box.current,
       style: "https://tiles.openfreemap.org/styles/liberty",
-      center: HOME.center, zoom: HOME.zoom, maxPitch: 75, maxBounds: [[10, 25], [60, 52]],
+      center: HOME.center, zoom: HOME.zoom, maxPitch: 75,
       fadeDuration: 0, maxTileCacheSize: 400, attributionControl: { compact: true },
     });
     map.current = m;
@@ -89,10 +89,11 @@ export default function WorldMap() {
       m.on("click", "pins", (e) => { const i = e.features?.[0]?.properties?.["i"]; if (i != null) { const pl = pinData.current[i]; if (pl) go(pl); } });
       m.on("mouseenter", "pins", () => { m.getCanvas().style.cursor = "pointer"; });
       m.on("mouseleave", "pins", () => { m.getCanvas().style.cursor = ""; });
-      pickCountry("TR");
+      m.fitBounds(TR_BOUNDS, { padding: { top: 60, bottom: 60, left: window.innerWidth >= 768 ? 380 : 20, right: 40 }, pitch: 20, duration: 0 });
     });
     const onResize = () => m.resize();
     window.addEventListener("resize", onResize);
+    pickCountry("TR");
     return () => { window.removeEventListener("resize", onResize); m.remove(); };
   }, []);
 
@@ -229,7 +230,7 @@ export default function WorldMap() {
   const list = base.filter((p) => !tierF || tierOf(p) === tierF).filter((p) => (country !== "TR" || !province || p.plate === province) &&
     (cat === "Tümü" || p.category === cat) &&
     (p.name + p.country).toLocaleLowerCase("tr").includes(q.toLocaleLowerCase("tr")))
-    .map((p, i) => ({ p, i, t: tierOf(p) })).sort((a, b) => (Number(a.p.plate ?? 0) - Number(b.p.plate ?? 0)) || a.t - b.t || a.i - b.i).map((x) => x.p);
+    .map((p, i) => ({ p, i, t: tierOf(p) })).sort((a, b) => (province ? 0 : a.t - b.t) || (Number(a.p.plate ?? 0) - Number(b.p.plate ?? 0)) || a.t - b.t || a.i - b.i).map((x) => x.p);
 
   return (
     <div className="relative h-screen w-full overflow-hidden bg-background">
