@@ -35,6 +35,7 @@ export default function WorldMap() {
   const [province, setProvince] = useState("");
   const [spots, setSpots] = useState<AnyPlace[]>([]);
   const [loadingC, setLoadingC] = useState(false);
+  const [intro, setIntro] = useState(true);
   const [cErr, setCErr] = useState<string | null>(null);
   const pinData = useRef<AnyPlace[]>([]);
   function setPins(list: AnyPlace[]) {
@@ -70,7 +71,7 @@ export default function WorldMap() {
     const m = new maplibregl.Map({
       container: box.current,
       style: "https://tiles.openfreemap.org/styles/liberty",
-      center: HOME.center, zoom: HOME.zoom, maxPitch: 75,
+      center: [10, 25], zoom: 1.1, maxPitch: 75,
       fadeDuration: 0, maxTileCacheSize: 400, attributionControl: { compact: true },
     });
     map.current = m;
@@ -89,7 +90,8 @@ export default function WorldMap() {
       m.on("click", "pins", (e) => { const i = e.features?.[0]?.properties?.["i"]; if (i != null) { const pl = pinData.current[i]; if (pl) go(pl); } });
       m.on("mouseenter", "pins", () => { m.getCanvas().style.cursor = "pointer"; });
       m.on("mouseleave", "pins", () => { m.getCanvas().style.cursor = ""; });
-      m.fitBounds(TR_BOUNDS, { padding: { top: 60, bottom: 60, left: window.innerWidth >= 768 ? 380 : 20, right: 40 }, pitch: 20, duration: 0 });
+      m.fitBounds(TR_BOUNDS, { padding: { top: 60, bottom: 60, left: window.innerWidth >= 768 ? 380 : 20, right: 40 }, pitch: 20, bearing: 0, duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 5200, curve: 1.6, essential: true });
+      setTimeout(() => setIntro(false), 4200);
     });
     const onResize = () => m.resize();
     window.addEventListener("resize", onResize);
@@ -234,6 +236,13 @@ export default function WorldMap() {
 
   return (
     <div className="relative h-screen w-full overflow-hidden bg-background">
+      <div aria-hidden className={`pointer-events-none absolute inset-0 z-50 flex flex-col items-center justify-center bg-[radial-gradient(circle_at_center,transparent_20%,var(--background)_75%)] transition-opacity duration-1000 ${intro ? "opacity-100" : "opacity-0"}`}>
+        <div className="intro-rise text-center">
+          <p className="text-xs font-semibold uppercase tracking-[0.5em] text-primary">Türkiye</p>
+          <h1 className="mt-2 text-5xl font-black tracking-tight text-foreground md:text-7xl">81 il · 3.000+ yer</h1>
+          <div className="intro-line mx-auto mt-4 h-0.5 bg-primary" />
+        </div>
+      </div>
       <div ref={box} className="h-full w-full" style={{ position: "absolute", inset: 0 }} />
       {(
         <div className="panel absolute bottom-8 right-14 z-10 space-y-1 p-2 text-xs">
