@@ -90,16 +90,16 @@ export default function WorldMap() {
       m.on("click", "pins", (e) => { const i = e.features?.[0]?.properties?.["i"]; if (i != null) { const pl = pinData.current[i]; if (pl) go(pl); } });
       m.on("mouseenter", "pins", () => { m.getCanvas().style.cursor = "pointer"; });
       m.on("mouseleave", "pins", () => { m.getCanvas().style.cursor = ""; });
-      m.fitBounds(TR_BOUNDS, { padding: { top: 60, bottom: 60, left: window.innerWidth >= 768 ? 380 : 20, right: 40 }, pitch: 20, bearing: 0, duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 5200, curve: 1.6, essential: true });
-      setTimeout(() => setIntro(false), 4200);
+      m.fitBounds(TR_BOUNDS, { padding: { top: 60, bottom: 60, left: window.innerWidth >= 768 ? 380 : 20, right: 40 }, pitch: 20, bearing: 0, duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 4500, curve: 1.3, speed: 0.8, easing: (t) => 1 - Math.pow(1 - t, 3), essential: true });
+      setTimeout(() => setIntro(false), 2600);
     });
     const onResize = () => m.resize();
     window.addEventListener("resize", onResize);
-    pickCountry("TR");
+    pickCountry("TR", true);
     return () => { window.removeEventListener("resize", onResize); m.remove(); };
   }, []);
 
-  async function pickCountry(code: string) {
+  async function pickCountry(code: string, first = false) {
     setCountry(code); setCErr(null); setSpots([]);
     setProvince("");
     setLoadingC(true);
@@ -110,7 +110,7 @@ export default function WorldMap() {
       const m = map.current; if (!m) return;
       const visible = list;
       setPins(visible);
-      m.fitBounds(TR_BOUNDS, { padding: { top: 60, bottom: 60, left: window.innerWidth >= 768 ? 380 : 20, right: 40 }, pitch: 20 });
+      if (!first) m.fitBounds(TR_BOUNDS, { padding: { top: 60, bottom: 60, left: window.innerWidth >= 768 ? 380 : 20, right: 40 }, pitch: 20 });
     } catch (e: any) { setCErr(e.message || "Yerler alınamadı, tekrar dene."); }
     finally { setLoadingC(false); }
   }
@@ -236,10 +236,10 @@ export default function WorldMap() {
 
   return (
     <div className="relative h-screen w-full overflow-hidden bg-background">
-      <div aria-hidden className={`pointer-events-none absolute inset-0 z-50 flex flex-col items-center justify-center bg-[radial-gradient(circle_at_center,transparent_20%,var(--background)_75%)] transition-opacity duration-1000 ${intro ? "opacity-100" : "opacity-0"}`}>
-        <div className="intro-rise text-center">
+      <div aria-hidden className={`pointer-events-none absolute inset-0 z-50 flex flex-col items-center justify-center bg-background/55 backdrop-blur-[2px] transition-opacity duration-1000 ${intro ? "opacity-100" : "opacity-0"}`}>
+        <div className="intro-rise rounded-3xl border border-white/10 bg-background/85 px-10 py-8 text-center shadow-2xl backdrop-blur-xl">
           <p className="text-xs font-semibold uppercase tracking-[0.5em] text-primary">Türkiye</p>
-          <h1 className="mt-2 text-5xl font-black tracking-tight text-foreground md:text-7xl">81 il · 3.000+ yer</h1>
+          <h1 className="mt-2 text-4xl font-black tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)] md:text-6xl">81 il · 3.000+ yer</h1>
           <div className="intro-line mx-auto mt-4 h-0.5 bg-primary" />
         </div>
       </div>
