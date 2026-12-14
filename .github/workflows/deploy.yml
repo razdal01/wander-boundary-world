@@ -26,20 +26,12 @@ jobs:
 
       - name: Prepare static spa entry points
         run: |
-          OUT=""
-          for d in dist .output/public client/dist build; do
-            if [ -f "$d/index.html" ]; then
-              OUT="$d"
-              break
-            fi
-          done
-          if [ -z "$OUT" ]; then
-            echo "Build index.html bulunamadı"
-            exit 1
-          fi
+          SHELL_FILE="$(find dist .output -maxdepth 4 \( -name "_shell.html" -o -name "index.html" \) 2>/dev/null | head -n 1)"
+          OUT="$(dirname "$SHELL_FILE")"
           rm -rf site
           cp -r "$OUT" site
-          cp site/index.html site/404.html
+          cp "$SHELL_FILE" site/index.html
+          cp "$SHELL_FILE" site/404.html
 
       - name: Setup Pages
         uses: actions/configure-pages@v4
