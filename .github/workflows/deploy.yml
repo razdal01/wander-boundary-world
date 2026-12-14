@@ -19,20 +19,27 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
 
-      - name: Install & Build
+      - name: Install & build
         run: |
           bun install
           bun run build
 
-      - name: Prepare static SPA entry points
+      - name: Prepare static spa entry points
         run: |
-          # Output folder differs by environment (dist/client locally, .output/public on CI).
-          OUT=$(dirname "$(find dist .output -name _shell.html -not -path '*/server/*' 2>/dev/null | head -1)")
-          echo "Static output: $OUT"
-          test -f "$OUT/_shell.html"
-          rm -rf site && cp -r "$OUT" site
-          cp site/_shell.html site/index.html
-          cp site/_shell.html site/404.html
+          OUT=""
+          for d in dist .output/public client/dist build; do
+            if [ -f "$d/index.html" ]; then
+              OUT="$d"
+              break
+            fi
+          done
+          if [ -z "$OUT" ]; then
+            echo "Build index.html bulunamadı"
+            exit 1
+          fi
+          rm -rf site
+          cp -r "$OUT" site
+          cp site/index.html site/404.html
 
       - name: Setup Pages
         uses: actions/configure-pages@v4
