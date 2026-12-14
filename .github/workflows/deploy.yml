@@ -24,14 +24,17 @@ jobs:
           bun install
           bun run build
 
-      - name: Prepare static spa entry points
+      - name: Prepare static site
         run: |
-          SHELL_FILE="$(find dist .output -maxdepth 4 \( -name "_shell.html" -o -name "index.html" \) 2>/dev/null | head -n 1)"
-          OUT="$(dirname "$SHELL_FILE")"
+          ENTRY="$(find dist .output -maxdepth 4 \( -name "index.html" -o -name "_shell.html" \) 2>/dev/null | head -n 1)"
+          echo "Bulunan giris dosyasi: $ENTRY"
+          test -n "$ENTRY"
+          OUT_DIR="$(dirname "$ENTRY")"
           rm -rf site
-          cp -r "$OUT" site
-          cp "$SHELL_FILE" site/index.html
-          cp "$SHELL_FILE" site/404.html
+          mkdir -p site
+          cp -r "$OUT_DIR"/* site/
+          cp "$ENTRY" site/index.html
+          cp "$ENTRY" site/404.html
 
       - name: Setup Pages
         uses: actions/configure-pages@v4
