@@ -54,6 +54,7 @@ export default function WorldMap() {
   const [visitedSet, setVisitedSet] = useState<Set<string>>(new Set());
   const [customPins, setCustomPins] = useState<AnyPlace[]>([]);
   const [customPinMode, setCustomPinMode] = useState(false);
+  const [lang, setLangS] = useState<Lang>("tr");
 
   useEffect(() => {
     try {
