@@ -250,7 +250,7 @@ export const GEONAMES_ENTRIES: ExtraEntry[] = [
   ["Kafkasör Ormanici Dinleme Yeri", "Artvin", "Doğa", 41.77236, 41.15237, "Park ve açık hava dinlenme alanı; güncel ziyaret düzenini kontrol edin."],
   ["Sahara Karagöl Milli Parkı", "Artvin", "Doğa", 42.42858, 41.24048, "Şavşat İlçesi · Park ve açık hava dinlenme alanı; güncel ziyaret düzenini kontrol edin."],
   ["Cisatsuyu Pınarı", "Artvin", "Doğa", 42.42409, 41.24321, "Doğal kaynak çevresi; suyu içmeden önce resmî uyarıları kontrol edin."],
-  ["Kara Pınar", "Artvin", "Doğa", 42.41898, 42.41911, "Doğal kaynak çevresi; suyu içmeden önce resmî uyarıları kontrol edin."],
+  ["Kara Pınar", "Artvin", "Doğa", 41.85383, 41.38575, "Doğal kaynak çevresi; suyu içmeden önce resmî uyarıları kontrol edin."],
   ["Aboket", "Artvin", "Doğa", 42.45703, 41.37, "Şavşat İlçesi · Dağ ve açık hava rotası; rehber, mevsim ve arazi koşullarını önceden değerlendirin."],
   ["Alaca Dağ", "Artvin", "Doğa", 41.63527, 41.21885, "Murgul İlçesi · Dağ ve açık hava rotası; rehber, mevsim ve arazi koşullarını önceden değerlendirin."],
   ["Altıparmak Dağı", "Artvin", "Doğa", 41.24452, 40.95746, "Yusufeli İlçesi · Dağ ve açık hava rotası; rehber, mevsim ve arazi koşullarını önceden değerlendirin."],

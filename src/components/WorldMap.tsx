@@ -40,7 +40,7 @@ export default function WorldMap() {
   const pinData = useRef<AnyPlace[]>([]);
   function setPins(list: AnyPlace[]) {
     pinData.current = list;
-    (map.current?.getSource("pins") as maplibregl.GeoJSONSource | undefined)?.setData(toFC(list));
+    (map.current?.getSource("pins") as maplibregl.GeoJSONSource | undefined)?.setData(toFC([...list, ...customPins]));
   }
   const [me, setMe] = useState<[number, number] | null>(null);
   const [mode, setMode] = useState<Mode>("car");
@@ -51,9 +51,76 @@ export default function WorldMap() {
   const [locating, setLocating] = useState(false);
   const [geoErr, setGeoErr] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(60);
-  const [lang, setLangS] = useState<Lang>("tr");
+  const [visitedSet, setVisitedSet] = useState<Set<string>>(new Set());
+  const [customPins, setCustomPins] = useState<AnyPlace[]>([]);
+  const [customPinMode, setCustomPinMode] = useState(false);
+
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem("visited_places");
+      if (v) setVisitedSet(new Set(JSON.parse(v)));
+      const cp = localStorage.getItem("custom_pins");
+      if (cp) setCustomPins(JSON.parse(cp));
+    } catch {}
+  }, []);
+
+  function toggleVisited(p: AnyPlace) {
+    const id = pid(p);
+    setVisitedSet((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      try { localStorage.setItem("visited_places", JSON.stringify(Array.from(next))); } catch {}
+      return next;
+    });
+  }
+
+  function addCustomPin(lng: number, lat: number) {
+    const name = `Özel Nokta #${customPins.length + 1}`;
+    const p: AnyPlace = { name, country: `${lat.toFixed(4)}, ${lng.toFixed(4)}`, category: "Özel", lng, lat, note: "Kullanıcı tarafından haritaya eklendi." };
+    const next = [...customPins, p];
+    setCustomPins(next);
+    try { localStorage.setItem("custom_pins", JSON.stringify(next)); } catch {}
+    setCustomPinMode(false);
+    go(p, 14);
+  }
   const t = makeT(lang);
-  useEffect(() => { const v = localStorage.getItem("lang"); if (v === "en" || v === "tr") setLangS(v); }, []);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [dataSaver, setDataSaver] = useState(false);
+
+  useEffect(() => { 
+    const v = localStorage.getItem("lang"); if (v === "en" || v === "tr") setLangS(v);
+    const savedTheme = localStorage.getItem("theme");
+    if (savedTheme === "light" || savedTheme === "dark") {
+      setTheme(savedTheme);
+      if (savedTheme === "dark") document.documentElement.classList.add("dark");
+      else document.documentElement.classList.remove("dark");
+    } else {
+      document.documentElement.classList.add("dark");
+    }
+    const savedSaver = localStorage.getItem("dataSaver");
+    if (savedSaver === "true") setDataSaver(true);
+  }, []);
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    localStorage.setItem("theme", next);
+    if (next === "dark") document.documentElement.classList.add("dark");
+    else document.documentElement.classList.remove("dark");
+    // Harita stilini de tema ile uyumlu hale getirebiliriz
+    const m = map.current;
+    if (m) {
+      m.setStyle(next === "dark" ? "https://tiles.openfreemap.org/styles/liberty" : "https://tiles.openfreemap.org/styles/positron");
+    }
+  }
+
+  function toggleDataSaver() {
+    const next = !dataSaver;
+    setDataSaver(next);
+    localStorage.setItem("dataSaver", String(next));
+  }
+
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   function setLang(l: Lang) { setLangS(l); localStorage.setItem("lang", l); }
   const [trip, setTrip] = useState<AnyPlace[]>([]);
@@ -70,7 +137,7 @@ export default function WorldMap() {
     if (!box.current) return;
     const m = new maplibregl.Map({
       container: box.current,
-      style: "https://tiles.openfreemap.org/styles/liberty",
+      style: theme === "light" ? "https://tiles.openfreemap.org/styles/positron" : "https://tiles.openfreemap.org/styles/liberty",
       center: [10, 25], zoom: 1.1, maxPitch: 75,
       fadeDuration: 0, maxTileCacheSize: 400, attributionControl: { compact: true },
     });
@@ -85,9 +152,14 @@ export default function WorldMap() {
     }), "bottom-right");
     m.on("style.load", () => m.setProjection({ type: "globe" }));
     m.on("load", () => {
-      m.addSource("pins", { type: "geojson", data: toFC(pinData.current) });
+      m.addSource("pins", { type: "geojson", data: toFC([...pinData.current, ...customPins]) });
       m.addLayer(PIN_LAYER);
-      m.on("click", "pins", (e) => { const i = e.features?.[0]?.properties?.["i"]; if (i != null) { const pl = pinData.current[i]; if (pl) go(pl); } });
+      m.on("click", "pins", (e) => { const i = e.features?.[0]?.properties?.["i"]; if (i != null) { const pl = [...pinData.current, ...customPins][i]; if (pl) go(pl); } });
+      m.on("click", (e) => {
+        if (customPinMode) {
+          addCustomPin(e.lngLat.lng, e.lngLat.lat);
+        }
+      });
       m.on("mouseenter", "pins", () => { m.getCanvas().style.cursor = "pointer"; });
       m.on("mouseleave", "pins", () => { m.getCanvas().style.cursor = ""; });
       m.fitBounds(TR_BOUNDS, { padding: { top: 60, bottom: 60, left: window.innerWidth >= 768 ? 380 : 20, right: 40 }, pitch: 20, bearing: 0, duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 4500, curve: 1.3, speed: 0.8, easing: (t) => 1 - Math.pow(1 - t, 3), essential: true });
@@ -226,7 +298,12 @@ export default function WorldMap() {
     );
   }
 
-  const base: AnyPlace[] = spots;
+  const base: AnyPlace[] = spots.filter((p) => {
+    if (!dataSaver) return true;
+    // Veri Tasarrufu modu açıkken: il seçiliyse sadece o il, seçili değilse sadece Tier 1 (mutlaka görülmeli) yerler gösterilir
+    if (province) return p.plate === province;
+    return tierOf(p) === 1;
+  });
   const provinceIndex = TURKEY_PROVINCES.findIndex((p) => p.code === province);
   const [tierF, setTierF] = useState<Tier | 0>(0);
   const list = base.filter((p) => !tierF || tierOf(p) === tierF).filter((p) => (country !== "TR" || !province || p.plate === province) &&
@@ -258,8 +335,14 @@ export default function WorldMap() {
         <span className="font-semibold text-foreground">{province ? `${province} · ${TURKEY_PROVINCES[provinceIndex]?.name}` : t("allProvinces")}</span>
         <span className="text-muted-foreground">· {list.length} {t("place")}</span>
       </div>
-      <div className="absolute right-4 top-4 z-40 flex items-center gap-1">
-        {<button onClick={() => setTripOpen(!tripOpen)} className="panel px-3 py-1.5 text-xs font-medium">🗺️ {t("trip")} · {trip.length}</button>}
+      <div className="absolute right-4 top-4 z-40 flex items-center gap-1.5">
+        <button onClick={toggleTheme} aria-label={t("theme")} title={t("theme")} className="panel px-2.5 py-1.5 text-xs font-medium hover:bg-accent">
+          {theme === "dark" ? "☀️ " + t("light") : "🌙 " + t("dark")}
+        </button>
+        <button onClick={toggleDataSaver} aria-label={t("dataSaver")} title={t("dataSaverDesc")} className={`panel px-2.5 py-1.5 text-xs font-medium ${dataSaver ? "border-primary bg-primary/10 text-primary" : "hover:bg-accent"}`}>
+          ⚡ {t("dataSaver")} {dataSaver ? "ON" : "OFF"}
+        </button>
+        <button onClick={() => setTripOpen(!tripOpen)} className="panel px-3 py-1.5 text-xs font-medium">🗺️ {t("trip")} · {trip.length}</button>
         <div className="panel flex p-0.5" role="group" aria-label="Language">
           {LANGS.map((l) => (
             <button key={l.code} onClick={() => setLang(l.code)} aria-pressed={lang === l.code}
@@ -303,7 +386,7 @@ export default function WorldMap() {
       </button>
       <aside className={`panel absolute left-4 top-16 bottom-4 z-10 flex w-[min(340px,calc(100%-2rem))] flex-col md:top-4 ${open ? "" : "hidden md:flex"}`}>
         <div className="border-b border-border p-5">
-          <h1 className="font-display text-2xl text-foreground">{t("title")}</h1>
+          <h1 className="font-display text-2xl text-foreground">İzlek</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
             {([1, 2, 3] as Tier[]).map((tt) => (
@@ -366,6 +449,11 @@ export default function WorldMap() {
           )}
         </ul>
         <div className="border-t border-border p-3">
+          <button onClick={() => setCustomPinMode(!customPinMode)}
+            className={`mb-2 flex w-full items-center justify-center gap-2 rounded-md border border-border px-4 py-2 text-sm font-medium transition ${customPinMode ? "border-primary bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-accent"}`}>
+            <span>{customPinMode ? "📍 Haritada bir yere tıkla…" : t("customPin")}</span>
+          </button>
+          {customPinMode && <p className="mb-2 text-center text-xs text-primary">{t("customPinPrompt")}</p>}
           <button onClick={whereAmI} disabled={locating}
             className="mb-2 flex w-full items-center justify-center gap-2 rounded-md border border-border bg-secondary px-4 py-2 text-sm font-medium text-secondary-foreground transition hover:bg-accent disabled:opacity-60">
             <span aria-hidden>📍</span>
@@ -386,8 +474,19 @@ export default function WorldMap() {
               href={`https://${active.wiki.split(":")[0]}.wikipedia.org/wiki/${encodeURIComponent(active.wiki.split(":").slice(1).join(":"))}`}>{t("wiki")}</a>
           )}
           {active.category !== "Konum" && (
-            <button onClick={() => toggleTrip(active)} className="mt-2 w-full rounded-md border border-primary px-3 py-1.5 text-sm font-medium text-primary hover:bg-accent">
-              {trip.some((x) => pid(x) === pid(active)) ? t("inTrip") : t("addTrip")}
+            <div className="mt-2 flex gap-1.5">
+              <button onClick={() => toggleVisited(active)}
+                className={`flex-1 rounded-md border px-3 py-1.5 text-xs font-medium transition ${visitedSet.has(pid(active)) ? "border-green-600 bg-green-500/20 text-green-400" : "border-border bg-secondary hover:bg-accent"}`}>
+                {visitedSet.has(pid(active)) ? "✓ Gidildi (İşaretlendi)" : t("visited")}
+              </button>
+              <button onClick={() => toggleTrip(active)} className="flex-1 rounded-md border border-primary px-3 py-1.5 text-xs font-medium text-primary hover:bg-accent">
+                {trip.some((x) => pid(x) === pid(active)) ? t("inTrip") : t("addTrip")}
+              </button>
+            </div>
+          )}
+          {active.category === "Özel" && (
+            <button onClick={() => { setMe([active.lng, active.lat]); showUser(active.lng, active.lat); }} className="mt-2 w-full rounded-md border border-accent bg-accent/30 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent">
+              🎯 Bu konumu rota başlangıcı (konumum) yap
             </button>
           )}
           {active.category !== "Konum" && (

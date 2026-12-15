@@ -6,10 +6,10 @@ const WorldMap = lazy(() => import("@/components/WorldMap"));
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Küre Rehberi — 3D Dünya Haritası" },
-      { name: "description", content: "Ülke, il ve ilçe sınırlarıyla 3 boyutlu dünya haritası ve gezilecek yerler." },
-      { property: "og:title", content: "Küre Rehberi — 3D Dünya Haritası" },
-      { property: "og:description", content: "Dünyayı 3 boyutlu keşfet, gezilecek yerlere uç." },
+      { title: "İzlek — Türkiye 3D Haritası ve Gezi Rehberi" },
+      { name: "description", content: "81 il, binlerce gezi noktası ve 3 boyutlu Türkiye haritası." },
+      { property: "og:title", content: "İzlek — Türkiye 3D Haritası ve Gezi Rehberi" },
+      { property: "og:description", content: "Türkiye'yi 3 boyutlu keşfet, gezilecek yerlere uç." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
