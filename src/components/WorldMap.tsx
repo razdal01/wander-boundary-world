@@ -439,7 +439,7 @@ export default function WorldMap() {
       </button>
       <aside className={`panel absolute left-4 top-16 bottom-4 z-10 flex w-[min(340px,calc(100%-2rem))] flex-col md:top-4 ${open ? "" : "hidden md:flex"}`}>
         <div className="border-b border-border p-5">
-          <h1 className="font-display text-2xl text-foreground">İzlek</h1>
+          <h1 className="font-display text-2xl text-foreground">Türkiye Keşfi</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
             {([1, 2, 3] as Tier[]).map((tt) => (
