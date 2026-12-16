@@ -81,10 +81,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "İzlek — Türkiye 3D Gezi Rehberi" },
+      { title: "Türkiye Keşfi" },
       { name: "description", content: "Türkiye'yi 3 boyutlu keşfet, illeri gez, rota oluştur." },
-      { name: "author", content: "İzlek" },
-      { property: "og:title", content: "İzlek — Türkiye 3D Gezi Rehberi" },
+      { name: "author", content: "Türkiye Keşfi" },
+      { property: "og:title", content: "Türkiye Keşfi — Türkiye 3D Gezi Rehberi" },
       { property: "og:description", content: "Türkiye'yi 3 boyutlu keşfet, illeri gez, rota oluştur." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
