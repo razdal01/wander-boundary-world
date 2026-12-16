@@ -40,11 +40,13 @@ export default function WorldMap() {
   const pinData = useRef<AnyPlace[]>([]);
   function setPins(list: AnyPlace[]) {
     pinData.current = list;
-    (map.current?.getSource("pins") as maplibregl.GeoJSONSource | undefined)?.setData(toFC([...list, ...customPins]));
+    (map.current?.getSource("pins") as maplibregl.GeoJSONSource | undefined)?.setData(toFC([...list, ...customPinsRef.current]));
   }
   const [me, setMe] = useState<[number, number] | null>(null);
   const [mode, setMode] = useState<Mode>("car");
   const [route, setRoute] = useState<Route | null>(null);
+  const routeRef = useRef<Route | null>(null);
+  useEffect(() => { routeRef.current = route; }, [route]);
   const [routing, setRouting] = useState(false);
   const [showSteps, setShowSteps] = useState(false);
   const [open, setOpen] = useState(true);
@@ -53,7 +55,11 @@ export default function WorldMap() {
   const [visibleCount, setVisibleCount] = useState(60);
   const [visitedSet, setVisitedSet] = useState<Set<string>>(new Set());
   const [customPins, setCustomPins] = useState<AnyPlace[]>([]);
+  const customPinsRef = useRef<AnyPlace[]>([]);
+  useEffect(() => { customPinsRef.current = customPins; }, [customPins]);
   const [customPinMode, setCustomPinMode] = useState(false);
+  const customPinModeRef = useRef(false);
+  useEffect(() => { customPinModeRef.current = customPinMode; }, [customPinMode]);
   const [lang, setLangS] = useState<Lang>("tr");
 
   useEffect(() => {
@@ -61,7 +67,11 @@ export default function WorldMap() {
       const v = localStorage.getItem("visited_places");
       if (v) setVisitedSet(new Set(JSON.parse(v)));
       const cp = localStorage.getItem("custom_pins");
-      if (cp) setCustomPins(JSON.parse(cp));
+      if (cp) {
+        const parsed = JSON.parse(cp);
+        setCustomPins(parsed);
+        customPinsRef.current = parsed;
+      }
     } catch {}
   }, []);
 
@@ -77,14 +87,27 @@ export default function WorldMap() {
   }
 
   function addCustomPin(lng: number, lat: number) {
-    const name = `Özel Nokta #${customPins.length + 1}`;
-    const p: AnyPlace = { name, country: `${lat.toFixed(4)}, ${lng.toFixed(4)}`, category: "Özel", lng, lat, note: "Kullanıcı tarafından haritaya eklendi." };
-    const next = [...customPins, p];
-    setCustomPins(next);
-    try { localStorage.setItem("custom_pins", JSON.stringify(next)); } catch {}
+    setCustomPins((prev) => {
+      const name = `Özel Nokta #${prev.length + 1}`;
+      const p: AnyPlace = { name, country: `${lat.toFixed(4)}, ${lng.toFixed(4)}`, category: "Özel", lng, lat, note: "Kullanıcı tarafından haritaya eklendi." };
+      const next = [...prev, p];
+      try { localStorage.setItem("custom_pins", JSON.stringify(next)); } catch {}
+      // go stable olduğu için güvenle çağrılabilir
+      go(p, 14);
+      return next;
+    });
     setCustomPinMode(false);
-    go(p, 14);
   }
+
+  // Custom pinler değiştiğinde haritayı güncelle
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !m.isStyleLoaded()) return;
+    const src = m.getSource("pins") as maplibregl.GeoJSONSource | undefined;
+    if (src) {
+      src.setData(toFC([...pinData.current, ...customPins]));
+    }
+  }, [customPins]);
   const t = makeT(lang);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [dataSaver, setDataSaver] = useState(false);
@@ -109,10 +132,9 @@ export default function WorldMap() {
     localStorage.setItem("theme", next);
     if (next === "dark") document.documentElement.classList.add("dark");
     else document.documentElement.classList.remove("dark");
-    // Harita stilini de tema ile uyumlu hale getirebiliriz
     const m = map.current;
     if (m) {
-      m.setStyle(next === "dark" ? "https://tiles.openfreemap.org/styles/liberty" : "https://tiles.openfreemap.org/styles/positron");
+      m.setStyle(next === "dark" ? "https://tiles.openfreemap.org/styles/dark" : "https://tiles.openfreemap.org/styles/positron");
     }
   }
 
@@ -120,11 +142,15 @@ export default function WorldMap() {
     const next = !dataSaver;
     setDataSaver(next);
     localStorage.setItem("dataSaver", String(next));
+    const visible = province ? spots.filter((p) => p.plate === province) : (next ? [] : spots);
+    setPins(visible);
   }
 
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   function setLang(l: Lang) { setLangS(l); localStorage.setItem("lang", l); }
   const [trip, setTrip] = useState<AnyPlace[]>([]);
+  const tripRef = useRef<AnyPlace[]>([]);
+  useEffect(() => { tripRef.current = trip; }, [trip]);
   const [tripOpen, setTripOpen] = useState(false);
   useEffect(() => {
     const m = map.current; if (!m || !m.isStyleLoaded()) return;
@@ -138,7 +164,7 @@ export default function WorldMap() {
     if (!box.current) return;
     const m = new maplibregl.Map({
       container: box.current,
-      style: theme === "light" ? "https://tiles.openfreemap.org/styles/positron" : "https://tiles.openfreemap.org/styles/liberty",
+      style: theme === "light" ? "https://tiles.openfreemap.org/styles/positron" : "https://tiles.openfreemap.org/styles/dark",
       center: [10, 25], zoom: 1.1, maxPitch: 75,
       fadeDuration: 0, maxTileCacheSize: 400, attributionControl: { compact: true },
     });
@@ -151,13 +177,40 @@ export default function WorldMap() {
       trackUserLocation: true,
       showUserLocation: true,
     }), "bottom-right");
-    m.on("style.load", () => m.setProjection({ type: "globe" }));
+
+    const setupLayers = () => {
+      if (!m.getSource("pins")) {
+        m.addSource("pins", { type: "geojson", data: toFC([...pinData.current, ...customPinsRef.current]) });
+        m.addLayer(PIN_LAYER);
+      }
+      if (!m.getSource("route")) {
+        m.addSource("route", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: routeRef.current?.coords ?? [] } } });
+        m.addLayer({ id: "route-casing", type: "line", source: "route", paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.9 }, layout: { "line-cap": "round", "line-join": "round" } });
+        m.addLayer({ id: "route-line", type: "line", source: "route", paint: { "line-color": "#c2410c", "line-width": 5 }, layout: { "line-cap": "round", "line-join": "round" } });
+        if (routeRef.current?.flight) m.setPaintProperty("route-line", "line-dasharray", [2, 2]);
+      }
+      if (!m.getSource("trip")) {
+        m.addSource("trip", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: tripRef.current.map((p) => [p.lng, p.lat]) } } });
+        m.addLayer({ id: "trip-line", type: "line", source: "trip", paint: { "line-color": "#7c3aed", "line-width": 4, "line-dasharray": [2, 1.5] }, layout: { "line-cap": "round", "line-join": "round" } });
+      }
+    };
+
+    m.on("style.load", () => {
+      m.setProjection({ type: "globe" });
+      setupLayers();
+    });
+
     m.on("load", () => {
-      m.addSource("pins", { type: "geojson", data: toFC([...pinData.current, ...customPins]) });
-      m.addLayer(PIN_LAYER);
-      m.on("click", "pins", (e) => { const i = e.features?.[0]?.properties?.["i"]; if (i != null) { const pl = [...pinData.current, ...customPins][i]; if (pl) go(pl); } });
+      setupLayers();
+      m.on("click", "pins", (e) => {
+        const i = e.features?.[0]?.properties?.["i"];
+        if (i != null) {
+          const pl = [...pinData.current, ...customPins][i];
+          if (pl) go(pl);
+        }
+      });
       m.on("click", (e) => {
-        if (customPinMode) {
+        if (customPinModeRef.current) {
           addCustomPin(e.lngLat.lng, e.lngLat.lat);
         }
       });
@@ -181,7 +234,7 @@ export default function WorldMap() {
       setSpots(list);
       if (!list.length) setCErr("Bu ülke için kayıtlı gezi noktası bulunamadı.");
       const m = map.current; if (!m) return;
-      const visible = list;
+      const visible = dataSaver ? [] : list;
       setPins(visible);
       if (!first) m.fitBounds(TR_BOUNDS, { padding: { top: 60, bottom: 60, left: window.innerWidth >= 768 ? 380 : 20, right: 40 }, pitch: 20 });
     } catch (e: any) { setCErr(e.message || "Yerler alınamadı, tekrar dene."); }
@@ -191,7 +244,7 @@ export default function WorldMap() {
   function pickProvince(code: string) {
     setProvince(code); setQ(""); setCat("Tümü");
     setActive(null); setRoute(null); drawRoute(null);
-    const visible = code ? spots.filter((p) => p.plate === code) : spots;
+    const visible = code ? spots.filter((p) => p.plate === code) : (dataSaver ? [] : spots);
     setPins(visible);
     const m = map.current; if (!m || !visible.length) return;
     const b = new maplibregl.LngLatBounds();
@@ -301,9 +354,8 @@ export default function WorldMap() {
 
   const base: AnyPlace[] = spots.filter((p) => {
     if (!dataSaver) return true;
-    // Veri Tasarrufu modu açıkken: il seçiliyse sadece o il, seçili değilse sadece Tier 1 (mutlaka görülmeli) yerler gösterilir
-    if (province) return p.plate === province;
-    return tierOf(p) === 1;
+    // Veri Tasarrufu modu açıkken: il seçiliyse sadece o il, seçili değilse sadece o ilin yerlerini göstermek için kısıtla
+    return province ? p.plate === province : false;
   });
   const provinceIndex = TURKEY_PROVINCES.findIndex((p) => p.code === province);
   const [tierF, setTierF] = useState<Tier | 0>(0);
