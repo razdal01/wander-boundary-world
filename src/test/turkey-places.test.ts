@@ -37,12 +37,13 @@ describe("Türkiye discovery catalogue", () => {
     expect(TURKEY_PROVINCES[80]).toEqual({ code: "81", name: "Düzce" });
   });
 
-  it("keeps at least 40 places in every province and sorts by plate code", () => {
-    expect(TURKEY_PLACES.length).toBeGreaterThanOrEqual(3240);
+  it("keeps at least 30 places in every province and sorts by plate code", () => {
+    // Çift kayıtlar ve gezilecek yer olmayanlar silindiği için eski 40 sınırı artık tutmuyor.
+    expect(TURKEY_PLACES.length).toBeGreaterThanOrEqual(3130);
     const covered = new Set(TURKEY_PLACES.map((p) => p.plate));
     expect(covered.size).toBe(81);
     for (const province of TURKEY_PROVINCES) {
-      expect(TURKEY_PLACES.filter((p) => p.plate === province.code).length).toBeGreaterThanOrEqual(40);
+      expect(TURKEY_PLACES.filter((p) => p.plate === province.code).length).toBeGreaterThanOrEqual(30);
     }
     const plates = TURKEY_PLACES.map((p) => p.plate);
     expect(plates).toEqual([...plates].sort());

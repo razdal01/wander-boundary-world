@@ -1,6 +1,8 @@
 import type { Place } from "./places";
 import { EXTRA_ENTRIES } from "./turkey-places-extra";
 import { GEONAMES_ENTRIES } from "./turkey-places-geonames";
+import { ADDED_ENTRIES } from "./turkey-places-added";
+import { MERGED, MOVED, REMOVED, RENAMED } from "./turkey-places-fixes";
 
 // Coordinates identify the attraction, not its province's city centre.
 // Expand this catalogue independently of the live worldwide discovery service.
@@ -350,29 +352,62 @@ function plateFor(province: string) {
   return String(index + 1).padStart(2, "0");
 }
 
-const seenNames = new Set<string>();
-const geoNames = new Set(GEONAMES_ENTRIES.map(([n]) => n.toLocaleLowerCase("tr")));
-const curatedNames = new Set([...entries, ...EXTRA_ENTRIES].map(([n]) => n.toLocaleLowerCase("tr")));
-const catalogueEntries = [...entries, ...EXTRA_ENTRIES, ...GEONAMES_ENTRIES].filter(([name]) => {
-  const key = name.toLocaleLowerCase("tr");
-  if (seenNames.has(key)) return false;
-  seenNames.add(key);
-  return true;
-});
+const lower = (s: string) => s.toLocaleLowerCase("tr");
+const geoNames = new Set(GEONAMES_ENTRIES.map(([n]) => lower(n)));
+const curatedNames = new Set([...entries, ...EXTRA_ENTRIES].map(([n]) => lower(n)));
+const slug = (s: string) => lower(s).replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
 
-export const TURKEY_PLACES: TurkeyPlace[] = catalogueEntries
-  .map(([name, province, category, lng, lat, note], index) => {
+// Kimlik, yerin ham adından ve ilinden üretilir: listeye yer eklenip çıkarılınca değişmez.
+// `legacyId` eski sürümlerin sıra numaralı kimliğidir; kayıtlı "gidildi" işaretlerini dönüştürmek için tutulur.
+// DİKKAT: yeni yerleri yukarıdaki üç listenin içine değil, en sona eklenen ayrı bir listeye koyun.
+const seenNames = new Set<string>();
+const raw = [...entries, ...EXTRA_ENTRIES, ...GEONAMES_ENTRIES, ...ADDED_ENTRIES]
+  .filter(([name]) => {
+    if (seenNames.has(lower(name))) return false;
+    seenNames.add(lower(name));
+    return true;
+  })
+  .map((entry, index) => {
+    const [name, province] = entry;
+    const geo = !curatedNames.has(lower(name)) && geoNames.has(lower(name));
+    const prefix = geo ? "tr-g" : "tr-c";
+    return { entry, id: `${prefix}-${slug(province)}-${slug(name)}`, legacyId: `${geo ? "tr-g" : "tr-catalogue"}-${index}` };
+  });
+
+const idByName = new Map(raw.map((r) => [r.entry[0], r.id]));
+const aliases = new Map<string, string>(raw.map((r) => [r.legacyId, r.id]));
+const merged = new Map<string, string>();
+for (const [from, to] of Object.entries(MERGED)) {
+  const a = idByName.get(from), b = idByName.get(to);
+  if (!a || !b) throw new Error(`Birleştirme hatası: ${from} -> ${to}`);
+  merged.set(a, b);
+}
+
+/** Eski veya birleştirilmiş bir kimliği güncel kimliğe çevirir. */
+export function resolvePlaceId(id: string): string {
+  const stable = aliases.get(id) ?? id;
+  return merged.get(stable) ?? stable;
+}
+
+const removed = new Set(REMOVED);
+
+export const TURKEY_PLACES: TurkeyPlace[] = raw
+  .filter(({ entry: [name] }) => !removed.has(name) && !(name in MERGED))
+  .map(({ entry: [name, rawProvince, category, lng, lat, note], id }) => {
+    const province = MOVED[name] ?? rawProvince;
     const plate = plateFor(province);
     return {
-      id: !curatedNames.has(name.toLocaleLowerCase("tr")) && geoNames.has(name.toLocaleLowerCase("tr")) ? `tr-g-${index}` : `tr-catalogue-${index}`,
-      name,
+      id,
+      name: RENAMED[name] ?? name,
       country: `Türkiye · ${plate} ${province}`,
       province,
       plate,
-      category,
+      // Barajlar açık veride "Tarih" olarak gelmiş.
+      category: category === "Tarih" && /Baraj/.test(name) ? "Doğa" : category,
       lng,
       lat,
-      note,
+      // İli düzeltilen kayıtların notundaki ilçe de yanlıştır.
+      note: province !== rawProvince && note.includes(" · ") ? note.slice(note.indexOf(" · ") + 3) : note,
     };
   })
   .sort((a, b) => Number(a.plate) - Number(b.plate));

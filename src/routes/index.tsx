@@ -8,7 +8,7 @@ export const Route = createFileRoute("/")({
     meta: [
       { title: "Türkiye Keşfi — Türkiye 3D Haritası ve Gezi Rehberi" },
       { name: "description", content: "81 il, binlerce gezi noktası ve 3 boyutlu Türkiye haritası." },
-      { property: "og:title", content: "İzlek — Türkiye 3D Haritası ve Gezi Rehberi" },
+      { property: "og:title", content: "Türkiye Keşfi — Türkiye 3D Haritası ve Gezi Rehberi" },
       { property: "og:description", content: "Türkiye'yi 3 boyutlu keşfet, gezilecek yerlere uç." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -18,7 +18,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Loading() {
-  return <div className="flex h-screen items-center justify-center bg-background font-display text-muted-foreground">Dünya yükleniyor…</div>;
+  return <div className="flex h-dvh items-center justify-center bg-background font-display text-muted-foreground">Harita yükleniyor…</div>;
 }
 
 function Index() {

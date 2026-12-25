@@ -8,7 +8,7 @@ const tr = {
   world: "🌍 Dünya", spots: "gezi noktası", change: "Değiştir ▾", showMap: "Haritayı göster", places: "Yerler",
   title: "Türkiye Rehberi", subtitle: "Türkiye'nin 81 ilinde gezilecek yerler.", searchPlace: "Yer ara…", featured: "⭐ Öne çıkanlar (dünya)",
   provinceLabel: "İl il keşfet · 01–81", allProvinces: "Tüm iller", place: "yer", prevProv: "← Önceki il", nextProv: "Sonraki il →",
-  loading: "Gezi noktaları yükleniyor… (büyük ülkelerde 10-30 sn sürebilir)", found: "gezi noktası bulundu", none: "Sonuç yok.",
+  loading: "Gezi noktaları yükleniyor…", found: "gezi noktası bulundu", none: "Sonuç yok.",
   more: "Daha fazla göster", left: "yer kaldı", locating: "Konum alınıyor…", myLoc: "Konumuma git", backWorld: "🇹🇷 Tüm Türkiye",
   wiki: "Vikipedi'de oku ↗", routing: "Yol hesaplanıyor…", routeMe: "🧭 Konumumdan yol çiz", clear: "Temizle",
   car: "🚗 Araba", bike: "🚲 Bisiklet", foot: "🚶 Yürüyüş",
@@ -22,6 +22,17 @@ const tr = {
   ai: "✨ AI öneri", aiTitle: "Sana özel öneriler", aiHint: "İlgi alanlarını yaz: ör. “tarih, şelaleler, sakin köyler, 2 gün”",
   aiAsk: "Öner", aiThinking: "Düşünüyor…", aiErr: "Öneri alınamadı, biraz sonra tekrar dene.", aiCredits: "Yapay zeka kredisi bitti; çalışma alanı kredisi gerekiyor.",
   aiScope: "Şu an haritadaki yerlerden seçiyor.", aiNone: "Uygun yer bulunamadı, farklı ilgi alanları dene.",
+  "cat.Kültür": "Kültür", "cat.Özel": "Özel nokta", "cat.Konum": "Konum",
+  heroTitle: "Türkiye Keşfi", heroTagline: "Rotanı çiz, yollara düş.", skipIntro: "Geçmek için tıkla", dataCredit: "Yer verisi (düzenlenmiştir):", satellite: "Uydu", terrain: "3B dağlar", borders: "İl/ilçe sınırları", showPhoto: "Fotoğrafı göster", photoCredit: "Fotoğraf: Vikipedi (kaynak ve lisans)", provinces: "il", visitedDone: "✓ Gidildi", customName: "Özel Nokta", customNote: "Kullanıcı tarafından haritaya eklendi.",
+  clickMap: "📍 Haritada bir yere tıkla…", setStart: "🎯 Rota başlangıcı yap", startSet: "✓ Rota başlangıcı bu nokta", deletePin: "Pini sil",
+  myPlace: "Konumum", accuracy: "Konum doğruluğu (yaklaşık, metre):",
+  errNoGeo: "Tarayıcın konum servisi sunmuyor.", errDenied: "Konum izni verilmedi. Adres çubuğundaki konum iznini açıp tekrar dene.",
+  errTimeout: "Konum alınamadı, zaman aşımına uğradı. Tekrar dene.", errPos: "Konum alınamadı. Cihazının konum servisini aç ve tekrar dene.",
+  errPlaces: "Yerler alınamadı, tekrar dene.", saverHint: "Veri tasarrufu açık: yalnızca mutlaka görülmesi gerekenler. Tüm yerler için il seç.",
+  noRoad: "Yol tarifi alınamadı — kuş uçuşu tahmin gösteriliyor.", roadKm: "Yol mesafesi", airKm: "Kuş uçuşu", duration: "Tahmini süre",
+  arrival: "Varış (şimdi çıkarsan)", speed: "Ortalama hız", kmh: "km/sa", direction: "Yön", maneuvers: "Manevra sayısı", fuel: "Tahmini yakıt",
+  co2: "Tahmini CO₂", walkSteps: "Yaklaşık adım", calories: "Yakılan kalori", showSteps: "Adım adım yol tarifini göster", hideSteps: "Adımları gizle",
+  close: "Kapat",
 };
 type Dict = typeof tr;
 export type Key = keyof Dict;
@@ -31,7 +42,7 @@ const en: Dict = {
   world: "🌍 World", spots: "places", change: "Change ▾", showMap: "Show map", places: "Places",
   title: "Türkiye Guide", subtitle: "Places to visit across all 81 provinces of Türkiye.", searchPlace: "Search places…", featured: "⭐ Highlights (world)",
   provinceLabel: "Explore by province · 01–81", allProvinces: "All provinces", place: "places", prevProv: "← Previous", nextProv: "Next →",
-  loading: "Loading places… (large countries can take 10-30 s)", found: "places found", none: "No results.",
+  loading: "Loading places…", found: "places found", none: "No results.",
   more: "Show more", left: "left", locating: "Locating…", myLoc: "Go to my location", backWorld: "🇹🇷 All of Türkiye",
   wiki: "Read on Wikipedia ↗", routing: "Calculating route…", routeMe: "🧭 Route from my location", clear: "Clear",
   car: "🚗 Car", bike: "🚲 Bike", foot: "🚶 Walk",
@@ -45,6 +56,17 @@ const en: Dict = {
   ai: "✨ AI picks", aiTitle: "Personal suggestions", aiHint: "Describe your interests: e.g. “history, waterfalls, quiet villages, 2 days”",
   aiAsk: "Suggest", aiThinking: "Thinking…", aiErr: "Couldn't get suggestions, try again shortly.", aiCredits: "AI credits ran out; workspace credits are needed.",
   aiScope: "Picks from the places currently on the map.", aiNone: "No matching places, try other interests.",
+  "cat.Kültür": "Culture", "cat.Özel": "Custom pin", "cat.Konum": "Location",
+  heroTitle: "Discover Türkiye", heroTagline: "Draw your route and hit the road.", skipIntro: "Click to skip", dataCredit: "Place data (edited):", satellite: "Satellite", terrain: "3D terrain", borders: "Province/district borders", showPhoto: "Show photo", photoCredit: "Photo: Wikipedia (source and licence)", provinces: "provinces", visitedDone: "✓ Visited", customName: "Custom pin", customNote: "Added to the map by you.",
+  clickMap: "📍 Click anywhere on the map…", setStart: "🎯 Use as route start", startSet: "✓ Routes start here", deletePin: "Delete pin",
+  myPlace: "My location", accuracy: "Location accuracy (approx., metres):",
+  errNoGeo: "Your browser has no location service.", errDenied: "Location permission denied. Allow it in the address bar and try again.",
+  errTimeout: "Locating timed out. Try again.", errPos: "Couldn't get your location. Turn on location services and try again.",
+  errPlaces: "Couldn't load places, try again.", saverHint: "Data saver is on: only must-see places. Pick a province to see everything.",
+  noRoad: "No road directions available — showing a straight-line estimate.", roadKm: "Road distance", airKm: "Straight line", duration: "Estimated time",
+  arrival: "Arrival (if you leave now)", speed: "Average speed", kmh: "km/h", direction: "Direction", maneuvers: "Maneuvers", fuel: "Estimated fuel",
+  co2: "Estimated CO₂", walkSteps: "Approx. steps", calories: "Calories burned", showSteps: "Show turn-by-turn directions", hideSteps: "Hide directions",
+  close: "Close",
 };
 export const DICTS: Record<Lang, Dict> = { tr, en };
 export const makeT = (lang: Lang) => (k: Key) => DICTS[lang][k];
