@@ -195,3 +195,27 @@ body { font-family: var(--font-sans); }
 @keyframes intro-fade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes intro-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .intro { display: none; } }
+
+.food-marker {
+  width: 30px; height: 30px; border-radius: 9999px; background: #fff; border: 2px solid #b45309;
+  font-size: 15px; line-height: 1; cursor: pointer; box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+}
+
+.passport { background: #fdf6e9; color: #7c2d12; border: 3px double #9a3412; }
+.stamp { display: flex; aspect-ratio: 1; min-width: 0; flex-direction: column; align-items: center; justify-content: center; border-radius: 9999px; border: 2px dashed #c9b594; color: #8a7555; }
+.stamp-on { border: 3px double #fff; background: #b91c1c; color: #fff; transform: rotate(-8deg); box-shadow: 0 0 0 2px #b91c1c; }
+.tour { background: linear-gradient(transparent, rgb(0 0 0 / 0.75)); pointer-events: none; }
+.tour button { pointer-events: auto; }
+.tour-title { animation: tour-in 1.2s ease both; text-shadow: 0 2px 12px rgb(0 0 0 / 0.6); }
+@keyframes tour-in { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tour-title { animation: none; } }
+.touring > :not(.tour):has(.panel), .touring > .panel, .touring > aside, .touring > button { visibility: hidden; }
+.chips { scrollbar-width: none; }
+.zoomed-out .food-marker { width: 12px; height: 12px; font-size: 0; border-width: 3px; }
+@media (max-width: 767px) {
+  .sheet { border-bottom-left-radius: 0; border-bottom-right-radius: 0; padding-bottom: env(safe-area-inset-bottom); }
+  /* iOS, 16px'ten küçük alanlara dokununca sayfayı yakınlaştırır. */
+  input, select { font-size: 16px !important; }
+  .maplibregl-ctrl-bottom-right { top: 60px; bottom: auto; }
+  .maplibregl-ctrl-zoom-in, .maplibregl-ctrl-zoom-out { display: none !important; }
+}
