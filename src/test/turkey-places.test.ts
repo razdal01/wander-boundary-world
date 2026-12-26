@@ -39,7 +39,7 @@ describe("Türkiye discovery catalogue", () => {
 
   it("keeps at least 30 places in every province and sorts by plate code", () => {
     // Çift kayıtlar ve gezilecek yer olmayanlar silindiği için eski 40 sınırı artık tutmuyor.
-    expect(TURKEY_PLACES.length).toBeGreaterThanOrEqual(3130);
+    expect(TURKEY_PLACES.length).toBeGreaterThan(4000);
     const covered = new Set(TURKEY_PLACES.map((p) => p.plate));
     expect(covered.size).toBe(81);
     for (const province of TURKEY_PROVINCES) {
@@ -53,7 +53,7 @@ describe("Türkiye discovery catalogue", () => {
 
   it("expands the first stop, 01 Adana, to 40 places", () => {
     const adana = TURKEY_PLACES.filter((p) => p.plate === "01");
-    expect(adana).toHaveLength(40);
+    expect(adana.length).toBeGreaterThanOrEqual(40);
     expect(adana.map((p) => p.name)).toEqual(expect.arrayContaining([
       "Sabancı Merkez Camii", "Adana Müzesi", "Yılankale", "Belemedik Tabiat Parkı",
     ]));

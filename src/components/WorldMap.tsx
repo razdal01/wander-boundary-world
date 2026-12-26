@@ -115,7 +115,11 @@ export default function WorldMap() {
   const [visitedSet, setVisitedSet] = useState<Set<string>>(() => new Set(restoreVisited(loadList("visited_places"), customPins)));
   const [trip, setTrip] = useState<AnyPlace[]>(() => restoreTrip<AnyPlace>(loadList("trip_places"), [...TURKEY_PLACES, ...FOOD_PLACES, ...customPins]));
   // Ağır görünümler her açılışta kapalı başlar.
-  const [terrain, setTerrain] = useState(false);
+  // 3B dağlar bilgisayarda açık gelir; telefonda ve veri tasarrufunda kapalı. Kullanıcının seçimi hatırlanır.
+  const [terrain, setTerrain] = useState(() => {
+    const saved = load("terrain");
+    return saved !== null ? saved === "true" : window.innerWidth >= 768 && !dataSaver;
+  });
   const [satellite, setSatellite] = useState(false);
   const [borders, setBorders] = useState(() => load("borders") !== "false");
   const [passport, setPassport] = useState(false);
@@ -253,6 +257,7 @@ export default function WorldMap() {
   }
   function toggleTerrain() {
     setTerrain(!terrain);
+    save("terrain", String(!terrain));
     if (map.current && styleReady.current) applyTerrain(map.current, !terrain);
   }
   function toggleBorders() {
